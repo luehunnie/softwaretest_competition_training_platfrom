@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-health" content="/api/health">
+  <title>软件测试竞赛训练平台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2300468d'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-size='14' font-weight='700' fill='%23ddf7fe'%3EST%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var h = window.location.hash.replace(/^#/, "");
+      var m = h.match(/(?:^|&)theme=(dark|light)(?:&|$)/);
+      var t = m ? m[1] : null;
+      if (!t) { try { t = localStorage.getItem("sttp_theme"); } catch (e) {} }
+      document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-mast">
+      <div class="mast-brand">
+        <div class="logo-slot">
+          <img id="brand-logo" class="brand-logo-img" alt="平台 Logo" hidden>
+          <div class="logo-placeholder" id="brand-logo-placeholder" aria-label="Logo 占位符">LOGO</div>
+        </div>
+        <h1 class="mast-title">软件测试竞赛训练平台</h1>
+      </div>
+      <div class="mast-right">
+        <div class="round-pill" id="topbar-status-pill">
+          <span id="topbar-pill-label">当前状态</span>
+          <strong class="mono" id="topbar-pill-main">待配置环境</strong>
+          <span class="badge badge-muted" id="topbar-pill-badge">检测中</span>
+        </div>
+        <button class="theme-toggle" type="button" id="btn-theme-toggle" title="切换深色模式" aria-label="切换浅色/深色模式">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="stepper-wrap" aria-label="四阶段实训流程导航">
+      <div class="stepper">
+        <button class="step-btn is-active" type="button" data-nav-view="setup">
+          <span class="step-num">1</span>
+          <span class="step-label">
+            <strong>环境配置与开考就绪</strong>
+            <small id="step-sub-setup">环境检测 · 独立 IP 同端口双机</small>
+          </span>
+        </button>
+        <button class="step-btn" type="button" data-nav-view="exam">
+          <span class="step-num">2</span>
+          <span class="step-label">
+            <strong>训练考场工作台</strong>
+            <small id="step-sub-exam">4 小时倒计时 · 11 账号 · 交卷确认</small>
+          </span>
+        </button>
+        <button class="step-btn" type="button" data-nav-view="score">
+          <span class="step-num">3</span>
+          <span class="step-label">
+            <strong>成绩单与评分明细</strong>
+            <small id="step-sub-score">9 项基础分 · 额外分核验 · 7 档阶梯</small>
+          </span>
+        </button>
+        <button class="step-btn" type="button" data-nav-view="review">
+          <span class="step-num">4</span>
+          <span class="step-label">
+            <strong>历史轮次与对照复盘</strong>
+            <small id="step-sub-review">本地留档 · 双栏文档/代码批注对照</small>
+          </span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- ==================== 视图 1：环境配置与开考就绪 ==================== -->
+    <section class="view-panel is-active" data-view="setup" aria-label="视图1：环境配置与开考就绪页">
+      <div class="folio-grid">
+        <div class="col-stack">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>实训工具与双测试机环境检测清单</h2>
+                <p>自动校验本地工具链与华夏 ERP 双实例状态，双测试机采用独立 IP、同端口 <span class="mono" id="setup-erp-port">13000</span>，就绪后即可离线实训。</p>
+              </div>
+              <span class="badge badge-muted" id="env-overall-badge">正在检测…</span>
+            </div>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 24%">检测项</th>
+                  <th style="width: 44%">版本 / 路径 / 访问端点</th>
+                  <th style="width: 16%">用途分类</th>
+                  <th style="width: 16%">检测结果</th>
+                </tr>
+              </thead>
+              <tbody id="env-checks-tbody">
+                <tr><td colspan="4" class="muted-cell">正在拉取本地环境检测项…</td></tr>
+              </tbody>
+            </table>
+          </article>
+
+          <article class="card" id="env-log-card">
+            <div class="card-head">
+              <div>
+                <h3>环境配置实时日志</h3>
+                <p>点击「配置环境」后实时输出工具校验、ERP 双机复位与目录刷新日志。</p>
+              </div>
+              <span class="badge badge-muted" id="env-log-badge">尚未执行</span>
+            </div>
+            <div class="console-box" id="env-setup-logs">
+              <div class="dim-line">等待执行环境配置…</div>
+            </div>
+          </article>
+        </div>
+
+        <aside class="col-stack">
+          <article class="card">
+            <div class="setup-summary-banner">
+              <div>
+                <h3>本轮随机抽中 ERP 训练版本</h3>
+                <p id="setup-version-sub">10 套缺陷版本池轮换 · 点击「配置环境」抽取并初始化</p>
+              </div>
+              <div class="ver-code" id="setup-version-code">待抽取</div>
+            </div>
+
+            <div class="card-head" style="margin-top: 16px;">
+              <div>
+                <h3>双机复位与考前目录准备</h3>
+                <p>每次开考前自动还原双机初始数据并重置提交目录。</p>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button" id="btn-refresh-env">刷新检测</button>
+            </div>
+
+            <div class="kv-list">
+              <div class="kv-item">
+                <div class="kv-item-head">
+                  <span id="kv-func-label">功能测试机复位状态（127.0.10.1:13000）</span>
+                  <span class="badge badge-muted" id="kv-func-badge">检测中</span>
+                </div>
+                <div class="path-val" id="kv-func-detail">等待检测功能测试机状态…</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-item-head">
+                  <span id="kv-perf-label">性能测试机复位状态（127.0.20.1:13000）</span>
+                  <span class="badge badge-warn" id="kv-perf-badge">仅用于性能测试</span>
+                </div>
+                <div class="path-val" id="kv-perf-detail">等待检测性能测试机状态…</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-item-head">
+                  <span>原始素材目录（从初始素材重新准备）</span>
+                  <span class="badge badge-muted" id="kv-materials-badge">待准备</span>
+                </div>
+                <div class="path-val" id="kv-materials-path">配置环境后生成</div>
+              </div>
+              <div class="kv-item">
+                <div class="kv-item-head">
+                  <span>本轮提交目录（两人材料统一汇总）</span>
+                  <span class="badge badge-muted" id="kv-submission-badge">待准备</span>
+                </div>
+                <div class="path-val" id="kv-submission-path">配置环境后生成</div>
+              </div>
+            </div>
+
+            <details class="setup-options" id="setup-options">
+              <summary>
+                <span>双机 IP 与离线模式选项</span>
+                <span class="mono options-summary-hint" id="setup-options-hint">127.0.10.1 / 127.0.20.1 :13000</span>
+              </summary>
+              <div class="setup-options-body">
+                <div class="options-grid">
+                  <label class="field-group">
+                    <span>功能测试机 IP（端口 <span class="mono" id="opt-func-port">13000</span>）</span>
+                    <input type="text" class="field-input mono" id="input-func-host" placeholder="127.0.10.1" autocomplete="off">
+                  </label>
+                  <label class="field-group">
+                    <span>性能测试机 IP（端口 <span class="mono" id="opt-perf-port">13000</span>）</span>
+                    <input type="text" class="field-input mono" id="input-perf-host" placeholder="127.0.20.1" autocomplete="off">
+                  </label>
+                </div>
+                <div class="checkbox-group">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="input-offline">
+                    <span>离线模式（仅校验本地已就绪工具与 ERP 镜像）</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="input-skip-tools">
+                    <span>跳过工具自动安装（快速校验并复位双机）</span>
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            <div class="active-exam-banner" id="setup-active-banner" hidden>
+              <div>
+                <strong id="setup-active-title">当前有进行中的训练会话</strong>
+                <div id="setup-active-desc">可直达考场继续计时或交卷。</div>
+              </div>
+              <button class="btn btn-teal btn-sm" type="button" id="btn-back-to-exam">回到考场</button>
+            </div>
+
+            <div class="action-bar">
+              <button class="btn btn-outline" type="button" id="btn-config-env">配置环境</button>
+              <button class="btn btn-primary" type="button" id="btn-start-exam" disabled>考试开始（启动 4 小时）</button>
+            </div>
+            <div class="readiness-note is-blocked" id="readiness-note">
+              正在检测本机实训环境，请稍候…
+            </div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 2：训练考场工作台 ==================== -->
+    <section class="view-panel" data-view="exam" aria-label="视图2：训练考场工作台">
+      <div class="folio-grid">
+        <div class="col-stack">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>ERP 测试环境清单与 11 个训练账号</h2>
+                <p>双机采用独立 IP、同端口 <span class="mono" id="exam-erp-port">13000</span> 复刻考场环境；基准单据日期 <span class="mono">2026-11-25</span>。</p>
+              </div>
+              <span class="badge badge-navy" id="exam-password-badge">统一初始密码：--</span>
+            </div>
+
+            <div class="nodes-grid" id="exam-nodes-grid"></div>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 24%">登录账号</th>
+                  <th style="width: 22%">角色名称</th>
+                  <th style="width: 18%">所属部门</th>
+                  <th style="width: 22%">初始密码</th>
+                  <th style="width: 14%">操作</th>
+                </tr>
+              </thead>
+              <tbody id="exam-accounts-tbody">
+                <tr><td colspan="5" class="muted-cell">正在加载训练账号清单…</td></tr>
+              </tbody>
+            </table>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>ERP 故障重置步骤与恢复后访问地址</h3>
+                <p id="exam-reset-desc">若因误操作或高并发压测导致 ERP 异常，可一键重置或按步骤手动恢复本轮初始数据。</p>
+              </div>
+              <div class="reset-actions-bar">
+                <button class="btn btn-outline btn-sm" type="button" id="btn-reset-func">重置功能机</button>
+                <button class="btn btn-outline btn-sm" type="button" id="btn-reset-perf">重置性能机</button>
+              </div>
+            </div>
+            <ol class="reset-steps" id="exam-reset-steps"></ol>
+            <div class="reset-result-box" id="exam-reset-result" hidden></div>
+          </article>
+        </div>
+
+        <aside class="col-stack">
+          <article class="card timer-card">
+            <div class="timer-top">
+              <span id="timer-round-label">本轮剩余考试时间</span>
+              <span class="timer-state-pill" id="timer-state-pill">待开考</span>
+            </div>
+            <div class="countdown-readout" id="exam-countdown" data-clock>04:00:00</div>
+            <div class="timer-progress"><div class="timer-progress-fill" id="timer-progress-fill"></div></div>
+            <p class="timer-hint" id="timer-hint">
+              总时长 04:00:00 · 暂停期间锁定剩余时间；倒计时归零时自动归档提交目录并判分。
+            </p>
+            <div class="timer-actions" id="timer-active-actions">
+              <button class="btn btn-light" type="button" id="btn-toggle-timer" disabled>暂停计时</button>
+              <button class="btn btn-submit" type="button" id="btn-open-submit" disabled>交卷并判分</button>
+            </div>
+            <div class="timer-actions" id="timer-idle-actions" hidden>
+              <button class="btn btn-light" type="button" id="btn-exam-to-setup">前往环境配置与开考</button>
+              <button class="btn btn-submit" type="button" id="btn-exam-to-score" hidden>查看本轮成绩单</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>本轮本地工作目录</h3>
+                <p>两人分工完成后，将 8 份报告与源码统一汇入提交目录，由一人点击交卷。</p>
+              </div>
+            </div>
+            <div class="dir-card-row">
+              <div class="dir-box">
+                <div class="dir-box-head">
+                  <strong>原始素材目录（只读参考）</strong>
+                  <span class="badge badge-navy">任务书 + 提交模板</span>
+                </div>
+                <div class="dir-path" id="exam-materials-path">尚未准备目录</div>
+                <div class="dir-ops">
+                  <button class="btn btn-outline btn-sm" type="button" id="btn-copy-materials">复制路径</button>
+                  <button class="btn btn-outline btn-sm" type="button" id="btn-open-materials">打开目录</button>
+                </div>
+              </div>
+
+              <div class="dir-box">
+                <div class="dir-box-head">
+                  <strong>本轮提交目录（交卷快照源）</strong>
+                  <span class="badge badge-ok" id="exam-submission-count-badge">0 个文件</span>
+                </div>
+                <div class="dir-path" id="exam-submission-path">尚未准备目录</div>
+                <div class="dir-ops">
+                  <button class="btn btn-outline btn-sm" type="button" id="btn-copy-submission">复制路径</button>
+                  <button class="btn btn-outline btn-sm" type="button" id="btn-open-submission">打开目录</button>
+                  <button class="btn btn-outline btn-sm" type="button" id="btn-refresh-submission-files">刷新文件清单</button>
+                </div>
+                <div class="submission-files-list" id="exam-submission-files"></div>
+              </div>
+            </div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 3：成绩单与评分明细 ==================== -->
+    <section class="view-panel" data-view="score" aria-label="视图3：成绩单与评分明细页">
+      <article class="card empty-state-card" id="score-empty-state" hidden>
+        <h2>暂无已交卷成绩记录</h2>
+        <p>完成一轮环境配置、开考并交卷后，这里将展示真实自动判分的 9 项基础明细、额外分核验记录与 7 档幽默成绩阶梯。</p>
+        <div class="empty-state-actions">
+          <button class="btn btn-primary" type="button" data-jump-view="setup">前往环境配置与开考</button>
+          <button class="btn btn-outline" type="button" data-jump-view="exam">查看训练考场</button>
+        </div>
+      </article>
+
+      <div class="folio-grid" id="score-main-grid" hidden>
+        <div class="col-stack">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="score-table-title">基础评分明细表</h2>
+                <p id="score-table-sub">沿用 2026 北京市赛 9 项基础权重（满分 100 分）；缺交交付物按规则计 0 分并标红。</p>
+              </div>
+              <span class="badge badge-muted" id="score-missing-badge">--</span>
+            </div>
+
+            <div class="file-errors-banner" id="score-file-errors" hidden></div>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 13%">模块</th>
+                  <th style="width: 21%">交付物</th>
+                  <th style="width: 13%">得分 / 满分</th>
+                  <th style="width: 14%">状态</th>
+                  <th style="width: 39%">评分依据与本轮判分细节</th>
+                </tr>
+              </thead>
+              <tbody id="score-sections-tbody"></tbody>
+            </table>
+          </article>
+        </div>
+
+        <aside class="col-stack">
+          <article class="card cert-card">
+            <div class="card-head">
+              <div>
+                <h2>实训成绩评定单</h2>
+                <p id="score-cert-meta">--</p>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button" id="btn-score-to-review">进入复盘</button>
+            </div>
+
+            <div class="score-hero">
+              <div class="score-big">
+                <span class="num" id="score-total-num" data-total-score>--</span>
+                <span class="unit">总分（基础 + 额外）</span>
+              </div>
+              <div class="grade-stamp" id="score-grade-stamp" data-grade-label>--</div>
+            </div>
+            <div class="grade-tagline" id="score-grade-tagline"></div>
+
+            <div class="score-breakdown-row">
+              <div class="mini-stat">
+                <span id="score-base-max-label">基础分（满分 100）</span>
+                <strong id="score-base-num">--</strong>
+              </div>
+              <div class="mini-stat">
+                <span id="score-extra-unit-label">额外分（每独立缺陷 +1）</span>
+                <strong>+<span id="score-extra-num" data-extra-score>0</span></strong>
+              </div>
+              <div class="mini-stat">
+                <span>本轮有效交付</span>
+                <strong id="score-delivered-num">--</strong>
+              </div>
+            </div>
+
+            <div style="font-size: 12px; font-weight: 600; color: var(--navy-ink);">成绩档位阶梯（20 三等 / 30 二等 / 40 一等）</div>
+            <div class="tier-ladder" id="score-tier-ladder">
+              <div class="tier-cell" data-tier="刚进考场热身"><strong>刚进考场<br>热身</strong><span>&lt;20</span></div>
+              <div class="tier-cell" data-tier="三等奖已锁单"><strong>三等奖<br>已锁单</strong><span>20–29</span></div>
+              <div class="tier-cell" data-tier="二等奖稳拿捏"><strong>二等奖<br>稳拿捏</strong><span>30–39</span></div>
+              <div class="tier-cell" data-tier="一等奖扛把子"><strong>一等奖<br>扛把子</strong><span>40–59</span></div>
+              <div class="tier-cell" data-tier="考场乱杀选手"><strong>考场乱杀<br>选手</strong><span>60–89</span></div>
+              <div class="tier-cell" data-tier="测试界扫地僧"><strong>测试界<br>扫地僧</strong><span>90–100</span></div>
+              <div class="tier-cell" data-tier="超满分大魔王"><strong>超满分<br>大魔王</strong><span>&gt;100</span></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>额外分核验明细（自动 / 复盘来源）</h3>
+                <p>参考答案之外的独立有效缺陷每项 +1 分；复盘确认后实时更新总分与档位。</p>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button" id="btn-jump-review-extra">前往复盘核验</button>
+            </div>
+            <div class="col-stack" id="score-extra-list" style="gap: 10px;"></div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 4：历史轮次与对照复盘 ==================== -->
+    <section class="view-panel" data-view="review" aria-label="视图4：历史轮次与对照复盘工作台">
+      <article class="card empty-state-card" id="review-empty-state" hidden>
+        <h2>暂无本地训练留档记录</h2>
+        <p>提交任意一轮实训答卷后，平台将保留原始文件名与目录结构，支持在此左右对照参考答案、查看扣分批注、复盘核验额外缺陷并重跑源程序。</p>
+        <div class="empty-state-actions">
+          <button class="btn btn-primary" type="button" data-jump-view="setup">前往环境配置与开考</button>
+        </div>
+      </article>
+
+      <div id="review-main-wrap" hidden>
+        <div class="review-top-grid">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>本地历史训练轮次</h3>
+                <p>按交卷时间留档，可在限定区域内竖向滚动切换。</p>
+              </div>
+              <span class="badge badge-navy" id="history-count-badge">0 轮</span>
+            </div>
+            <div class="history-scroll" id="history-list" aria-label="历史轮次竖向滚动列表"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>答卷原目录树</h3>
+                <p><span class="mono" id="tree-round-path">archive/</span></p>
+              </div>
+              <span class="badge badge-muted" id="tree-file-count">0 项</span>
+            </div>
+            <ul class="file-tree" id="review-file-tree" aria-label="答卷原目录树"></ul>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>额外缺陷复盘核验</h3>
+                <p>联动：<strong class="mono" id="review-sync-score" data-total-score>--</strong> 分 · <strong id="review-sync-tier" data-grade-label>--</strong></p>
+              </div>
+              <span class="badge badge-muted" id="review-extra-badge">0 项</span>
+            </div>
+            <div class="review-extra-scroll" id="review-extra-list"></div>
+          </article>
+        </div>
+
+        <!-- Full-Width Strictly 1:1 Side-by-Side Parallel Scrollable Doc / Code Comparison -->
+        <article class="card" style="margin-bottom: 18px;">
+          <div class="card-head">
+            <div>
+              <h2 id="compare-heading">答卷源文件与参考答案对照</h2>
+              <p id="review-round-summary">--</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-navy" id="compare-mode-badge">左右对照</span>
+              <span class="badge badge-muted" id="compare-deduct-badge">扣分标注</span>
+            </div>
+          </div>
+
+          <div class="compare-bar">
+            <div class="file-switch-bar" id="compare-file-tabs" role="tablist" aria-label="快捷切换答卷文件"></div>
+            <div class="ref-picker-wrap">
+              <label for="ref-file-select">右侧参考答案：</label>
+              <select id="ref-file-select" class="select-input mono" aria-label="切换参考答案文件"></select>
+            </div>
+          </div>
+
+          <div class="dual-compare">
+            <div class="pane-frame">
+              <div class="pane-bar">
+                <strong id="pane-student-title">选手答卷</strong>
+                <span class="badge badge-danger" id="pane-student-badge">答卷原件 · 扣分标注</span>
+              </div>
+              <div class="pane-scroll" id="pane-student-scroll" aria-label="左侧选手答卷滚动区"></div>
+            </div>
+
+            <div class="pane-frame">
+              <div class="pane-bar">
+                <strong id="pane-ref-title">参考答案</strong>
+                <span class="badge badge-ok" id="pane-ref-badge">参考答案</span>
+              </div>
+              <div class="pane-scroll" id="pane-ref-scroll" aria-label="右侧参考答案滚动区"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>重跑程序核验与实时输出</h3>
+              <p>基于本轮归档保存的 <span class="mono">.py</span> / <span class="mono">.java</span> 源程序在独立沙箱快照中重新执行核验。</p>
+            </div>
+            <div class="rerun-controls">
+              <select id="rerun-file-select" class="select-input mono" aria-label="选择可重跑源程序"></select>
+              <button class="btn btn-primary btn-sm" type="button" id="btn-rerun-tests">重跑核验</button>
+            </div>
+          </div>
+          <div class="rerun-meta" id="rerun-meta" hidden></div>
+          <div class="console-box" id="rerun-console">
+            <div class="dim-line">选择归档中的 Python 或 Java 源程序后点击「重跑核验」。</div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- 交卷二次确认弹窗 -->
+  <div class="modal-backdrop" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modal-title">确认交卷并归档判分</h3>
+        <span class="badge badge-navy" id="modal-round-badge">本轮训练</span>
+      </div>
+      <div class="modal-body">
+        <p style="margin: 0;">交卷后将锁定本轮计时，并按原文件名与目录结构保存 <span class="mono" id="modal-submission-dir">--</span> 中的全部文件用于自动判分与复盘。</p>
+        <div class="modal-checklist" id="modal-checklist">正在检查本轮提交目录文件…</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" type="button" id="btn-cancel-submit">取消，继续训练</button>
+        <button class="btn btn-danger" type="button" id="btn-confirm-submit">确认交卷并判分</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="renderers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

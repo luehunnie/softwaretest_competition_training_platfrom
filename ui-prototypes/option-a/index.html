@@ -1,32 +1,51 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>方案 A · 培黎雅致考务台 — 软件测试竞赛训练平台</title>
+  <title>方案 A · 软件测试竞赛训练平台（精修版）</title>
+  <script>
+    (function () {
+      var h = window.location.hash.replace(/^#/, "");
+      var m = h.match(/(?:^|&)theme=(dark|light)(?:&|$)/);
+      var t = m ? m[1] : null;
+      if (!t) { try { t = localStorage.getItem("sttp_theme_a"); } catch (e) {} }
+      document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-mast">
       <div class="mast-brand">
-        <img class="mast-emblem" src="../../assets/brand/bailie-emblem.svg" alt="北京培黎职业学院校徽">
+        <div class="logo-placeholder" aria-label="品牌 Logo 占位符">
+          <span class="lp-code">LOGO</span>
+          <span class="lp-sub">标识位</span>
+        </div>
         <div>
-          <p class="mast-kicker">北京培黎职业学院 · 北京市软件测试竞赛本地实训平台</p>
-          <h1 class="mast-title">培黎雅致考务台</h1>
+          <h1 class="mast-title">软件测试竞赛训练平台</h1>
+          <p class="mast-kicker">北京市软件测试竞赛 · 本地离线实训与自动复盘工作台</p>
         </div>
       </div>
+
       <div class="mast-right">
         <div class="round-pill">
           <span>当前轮次</span>
-          <strong class="mono">第 4 轮 · ERP v03</strong>
+          <strong class="mono">第 10 轮 · ERP v03</strong>
           <span class="badge badge-ok">离线就绪</span>
         </div>
         <a class="back-index" href="../index.html">← 方案总览</a>
-        <div class="motto-stamp" title="校训：手脑并用 创造分析">
-          <img src="../../assets/brand/bailie-motto.svg" alt="手脑并用 创造分析">
-          <span>手脑并用<br>创造分析</span>
-        </div>
+        <button class="theme-toggle" type="button" id="btn-theme-toggle" aria-label="切换浅色或深色模式">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <span id="theme-toggle-label">切换深色</span>
+        </button>
       </div>
     </div>
 
@@ -36,7 +55,7 @@
           <span class="step-num">1</span>
           <span class="step-label">
             <strong>环境配置与开考就绪</strong>
-            <small>11 项工具检测 · ERP v03 双机复位</small>
+            <small>11 项工具检测 · 独立 IP 同端口双机</small>
           </span>
         </button>
         <button class="step-btn" type="button" data-nav-view="exam">
@@ -50,14 +69,14 @@
           <span class="step-num">3</span>
           <span class="step-label">
             <strong>成绩单与评分明细</strong>
-            <small>9 项基础分 · 额外分核验 · 5 档阶梯</small>
+            <small>9 项基础分 · 额外分核验 · 7 档评定</small>
           </span>
         </button>
         <button class="step-btn" type="button" data-nav-view="review">
           <span class="step-num">4</span>
           <span class="step-label">
             <strong>历史轮次与对照复盘</strong>
-            <small>答卷原树 · 参考答案对照 · 重跑核验</small>
+            <small>10 轮记录 · 类 Word/代码双栏批注对照</small>
           </span>
         </button>
       </div>
@@ -73,7 +92,7 @@
             <div class="card-head">
               <div>
                 <h2>实训工具与双测试机环境检测清单</h2>
-                <p>双击 <span class="mono">start.cmd</span> 后自动校验工具链与华夏 ERP 双实例状态，环境就绪后即可断网离线实训。</p>
+                <p>双击 <span class="mono">start.cmd</span> 后自动校验工具链与双测试机状态；两台测试机采用独立 IP、统一端口 <span class="mono">13000</span> 复刻考场双机隔离。</p>
               </div>
               <span class="badge badge-ok" id="env-overall-badge">11/11 项全部就绪</span>
             </div>
@@ -81,8 +100,8 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th style="width: 24%">检测项</th>
-                  <th style="width: 44%">版本 / 路径 / 访问端点</th>
+                  <th style="width: 22%">检测项</th>
+                  <th style="width: 46%">版本 / 路径 / 访问端点</th>
                   <th style="width: 16%">用途分类</th>
                   <th style="width: 16%">检测结果</th>
                 </tr>
@@ -144,13 +163,13 @@
                 </tr>
                 <tr>
                   <td><strong>功能测试机</strong></td>
-                  <td class="mono">http://127.0.0.1:13000/healthz → 1</td>
+                  <td class="mono">http://127.0.10.1:13000/healthz → 1</td>
                   <td>功能 / 自动化 / 接口</td>
                   <td><span class="badge badge-ok">200 OK</span></td>
                 </tr>
                 <tr>
                   <td><strong>性能测试机</strong></td>
-                  <td class="mono">http://127.0.0.1:13001/healthz → 1</td>
+                  <td class="mono">http://127.0.20.1:13000/healthz → 1</td>
                   <td>仅性能压测</td>
                   <td><span class="badge badge-warn" id="tool-perf-status">200 OK · 仅性能</span></td>
                 </tr>
@@ -164,7 +183,7 @@
             <div class="setup-summary-banner">
               <div>
                 <h3>本轮随机抽中 ERP 训练版本</h3>
-                <p>10 套缺陷版本池轮换 · 第 4 轮独立测试快照</p>
+                <p>10 套缺陷版本池轮换 · 第 10 轮独立测试快照</p>
               </div>
               <div class="ver-code">v03</div>
             </div>
@@ -172,7 +191,7 @@
             <div class="card-head" style="margin-top: 16px;">
               <div>
                 <h3>双机复位与考前目录准备</h3>
-                <p>每次开考前自动还原双机初始数据并重置提交目录。</p>
+                <p>双测试机采用不同 IP、相同端口 <span class="mono">13000</span>，开考前自动复位初始快照。</p>
               </div>
               <div class="state-switch" role="group" aria-label="切换就绪状态演示">
                 <button type="button" class="is-active" data-env-mode="ready">就绪态</button>
@@ -183,14 +202,14 @@
             <div class="kv-list">
               <div class="kv-item">
                 <div class="kv-item-head">
-                  <span>功能测试机复位状态（127.0.0.1:13000）</span>
-                  <span class="badge badge-ok">已复位至 v03 初始态</span>
+                  <span>功能测试机（IP <strong class="mono">127.0.10.1</strong> · 端口 <strong class="mono">13000</strong>）</span>
+                  <span class="badge badge-ok">已复位至 v03</span>
                 </div>
                 <div class="path-val">11 账号与 2026-11-25 业务单据已导入，历史会话已清空</div>
               </div>
               <div class="kv-item">
                 <div class="kv-item-head">
-                  <span>性能测试机复位状态（127.0.0.1:13001）</span>
+                  <span>性能测试机（IP <strong class="mono">127.0.20.1</strong> · 端口 <strong class="mono">13000</strong>）</span>
                   <span class="badge badge-warn">仅用于性能测试 · 已复位</span>
                 </div>
                 <div class="path-val">独立 MySQL / Redis 实例已还原 v03 压测基线数据</div>
@@ -200,14 +219,14 @@
                   <span>原始素材目录（从初始素材重新准备）</span>
                   <span class="badge badge-navy">已刷新 · 含 8 份模板</span>
                 </div>
-                <div class="path-val">C:\ERP-Training\materials\round-04</div>
+                <div class="path-val">C:\ERP-Training\materials\round-10</div>
               </div>
               <div class="kv-item">
                 <div class="kv-item-head">
                   <span>本轮提交目录（两人材料统一汇总）</span>
                   <span class="badge badge-ok">已清空 · 0 个文件</span>
                 </div>
-                <div class="path-val">C:\ERP-Training\submission\round-04</div>
+                <div class="path-val">C:\ERP-Training\submission\round-10</div>
               </div>
             </div>
 
@@ -216,7 +235,7 @@
               <button class="btn btn-primary" type="button" id="btn-start-exam">考试开始（启动 4 小时）</button>
             </div>
             <div class="readiness-note" id="readiness-note">
-              环境检测通过，功能机与性能机已复位至 ERP v03 初始快照，原始素材已刷新且提交目录为空，可点击「考试开始」。
+              环境检测通过，功能机（127.0.10.1:13000）与性能机（127.0.20.1:13000）已复位至 ERP v03 初始快照，原始素材已刷新且提交目录为空，可点击「考试开始」。
             </div>
           </article>
         </aside>
@@ -231,9 +250,13 @@
             <div class="card-head">
               <div>
                 <h2>ERP 测试环境清单与 11 个训练账号</h2>
-                <p>多账号并发测试时请使用不同浏览器配置文件或无痕窗口；业务单据固定基准日期为 <span class="mono">2026-11-25</span>。</p>
+                <p>多账号并发测试时请使用不同浏览器配置文件或无痕窗口；业务单据基准日期为 <span class="mono">2026-11-25</span>。</p>
               </div>
-              <span class="badge badge-navy">统一初始密码：Training!2026</span>
+              <span class="badge badge-navy">统一密码：Training!2026</span>
+            </div>
+
+            <div class="dual-ip-banner">
+              <strong>考场双机隔离拓扑：</strong>两台测试机采用<strong>独立 IP、相同端口（13000）</strong>复刻真实考场环境；在双机局域网实训场景中，可直接将以下本地环回 IP 替换为训练网独立 IP。
             </div>
 
             <div class="nodes-grid">
@@ -242,7 +265,12 @@
                   <strong>功能测试机（主测实例）</strong>
                   <span class="badge badge-ok">200 OK</span>
                 </div>
-                <div class="node-url">http://127.0.0.1:13000/</div>
+                <div class="node-url">http://127.0.10.1:13000/</div>
+                <div class="node-ip-tags">
+                  <span class="badge badge-navy mono">IP 127.0.10.1</span>
+                  <span class="badge badge-muted mono">端口 13000</span>
+                  <span class="badge badge-muted mono">重置 :8080</span>
+                </div>
                 <p class="node-meta">用途：功能测试（A2–A5）、Selenium 自动化（A7）、Postman 接口测试（A13，基地址 <span class="mono">/jshERP-boot</span>）。</p>
               </div>
               <div class="node-box is-perf">
@@ -250,7 +278,12 @@
                   <strong>性能测试机（独立压测实例）</strong>
                   <span class="badge badge-warn">仅用于性能测试</span>
                 </div>
-                <div class="node-url">http://127.0.0.1:13001/</div>
+                <div class="node-url">http://127.0.20.1:13000/</div>
+                <div class="node-ip-tags">
+                  <span class="badge badge-warn mono">IP 127.0.20.1</span>
+                  <span class="badge badge-muted mono">端口 13000</span>
+                  <span class="badge badge-muted mono">重置 :8080</span>
+                </div>
                 <p class="node-meta">用途：JMeter 5.6.3 与 LoadRunner 压力/并发测试（A9）。</p>
                 <div class="perf-warning-strip">⚠ 严禁用于功能操作：本实例仅用于性能测试，避免污染功能数据与压测曲线。</div>
               </div>
@@ -288,13 +321,13 @@
                 <h3>ERP 故障重置步骤与恢复后访问地址</h3>
                 <p>若因误操作或高并发压测导致 ERP 异常，按以下 4 步快速恢复本轮 <span class="mono">v03</span> 初始数据。</p>
               </div>
-              <span class="badge badge-muted">仅绑定本机环回地址</span>
+              <span class="badge badge-muted">独立 IP · 同端口 8080 重置</span>
             </div>
             <ol class="reset-steps">
               <li>先暂停故障实例上的页面或脚本操作，防止重置期间并发写入。</li>
-              <li>在本机浏览器打开对应重置入口：功能测试机 <code>http://127.0.0.1:8080/</code>，性能测试机 <code>http://127.0.0.1:8081/</code>。</li>
+              <li>在本机浏览器打开对应重置入口：功能测试机 <code>http://127.0.10.1:8080/</code>，性能测试机 <code>http://127.0.20.1:8080/</code>（双机局域网部署时替换为对应主机训练网 IP 的 <code>:8080</code>）。</li>
               <li>输入启动目录 <code>.训练密钥.env</code> 中的 <code>ERP_RESET_KEY</code>，勾选确认并提交；系统将重新导入 11 个账号与业务样本并注销全部旧会话。</li>
-              <li>等待约 10 秒后检查恢复地址：功能机 <code>http://127.0.0.1:13000/healthz</code>（性能机 <code>13001/healthz</code>）返回 <code>1</code> 即可重新登录继续测试。</li>
+              <li>等待约 10 秒后检查恢复地址：功能机 <code>http://127.0.10.1:13000/healthz</code>（性能机 <code>http://127.0.20.1:13000/healthz</code>）返回 <code>1</code> 即可重新登录继续测试。</li>
             </ol>
           </article>
         </div>
@@ -302,7 +335,7 @@
         <aside class="col-stack">
           <article class="card timer-card">
             <div class="timer-top">
-              <span>第 4 轮剩余考试时间 · ERP v03</span>
+              <span>第 10 轮剩余考试时间 · ERP v03</span>
               <span class="timer-state-pill" id="timer-state-pill">训练计时运行中</span>
             </div>
             <div class="countdown-readout" data-clock>03:42:18</div>
@@ -329,10 +362,10 @@
                   <strong>原始素材目录（只读参考）</strong>
                   <span class="badge badge-navy">A1/A6/A8/A10/A12 + 模板</span>
                 </div>
-                <div class="dir-path">C:\ERP-Training\materials\round-04</div>
+                <div class="dir-path">C:\ERP-Training\materials\round-10</div>
                 <div class="dir-ops">
-                  <button class="btn btn-outline btn-sm" type="button" data-copy="C:\ERP-Training\materials\round-04">复制路径</button>
-                  <button class="btn btn-outline btn-sm" type="button" data-open-dir="C:\ERP-Training\materials\round-04">打开目录</button>
+                  <button class="btn btn-outline btn-sm" type="button" data-copy="C:\ERP-Training\materials\round-10">复制路径</button>
+                  <button class="btn btn-outline btn-sm" type="button" data-open-dir="C:\ERP-Training\materials\round-10">打开目录</button>
                 </div>
               </div>
 
@@ -341,10 +374,10 @@
                   <strong>本轮提交目录（交卷快照源）</strong>
                   <span class="badge badge-ok">实时汇总 · 保留目录结构</span>
                 </div>
-                <div class="dir-path">C:\ERP-Training\submission\round-04</div>
+                <div class="dir-path">C:\ERP-Training\submission\round-10</div>
                 <div class="dir-ops">
-                  <button class="btn btn-outline btn-sm" type="button" data-copy="C:\ERP-Training\submission\round-04">复制路径</button>
-                  <button class="btn btn-outline btn-sm" type="button" data-open-dir="C:\ERP-Training\submission\round-04">打开目录</button>
+                  <button class="btn btn-outline btn-sm" type="button" data-copy="C:\ERP-Training\submission\round-10">复制路径</button>
+                  <button class="btn btn-outline btn-sm" type="button" data-open-dir="C:\ERP-Training\submission\round-10">打开目录</button>
                 </div>
               </div>
             </div>
@@ -360,8 +393,8 @@
           <article class="card">
             <div class="card-head">
               <div>
-                <h2>第 4 轮基础评分明细表（ERP v03 评分标准）</h2>
-                <p>沿用 2026 北京市赛 9 项基础权重（满分 100 分）；缺交交付物按规则计 0 分并标红。</p>
+                <h2>第 10 轮基础评分明细表（ERP v03 评分标准）</h2>
+                <p>沿用 2026 北京市赛 9 项基础权重（满分 100 分）；缺交交付物按规则计 0 分并标红，扣分点可在复盘页原文对照查看。</p>
               </div>
               <span class="badge badge-danger">1 项缺交：A13 接口测试报告</span>
             </div>
@@ -371,32 +404,32 @@
                 <tr>
                   <th style="width: 13%">模块</th>
                   <th style="width: 22%">交付物</th>
-                  <th style="width: 13%">得分 / 满分</th>
+                  <th style="width: 14%">得分 / 满分</th>
                   <th style="width: 14%">状态</th>
-                  <th style="width: 38%">评分依据与本轮判分说明</th>
+                  <th style="width: 37%">评分依据与本轮扣分摘要</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>功能测试</td>
                   <td><strong>A2 测试计划</strong></td>
-                  <td class="mono"><strong>5</strong> / 5</td>
-                  <td><span class="badge badge-ok">满分</span></td>
-                  <td>测试范围、两人分工、测试策略、进度和风险要素齐全</td>
+                  <td class="mono"><strong>4.0</strong> / 5</td>
+                  <td><span class="badge badge-navy">扣 1.0 分</span></td>
+                  <td>范围、分工、策略齐全，缺少测试风险识别与双机重置预案</td>
                 </tr>
                 <tr>
                   <td>功能测试</td>
                   <td><strong>A3 测试用例</strong></td>
-                  <td class="mono"><strong>14</strong> / 15</td>
-                  <td><span class="badge badge-navy">已评</span></td>
-                  <td>需求与重点场景覆盖完整，1 条边界用例预期结果略简</td>
+                  <td class="mono"><strong>15</strong> / 15</td>
+                  <td><span class="badge badge-ok">满分</span></td>
+                  <td>需求与重点边界用例覆盖完整，编写规范</td>
                 </tr>
                 <tr>
                   <td>功能测试</td>
                   <td><strong>A4 Bug 清单</strong></td>
-                  <td class="mono"><strong>18</strong> / 20</td>
-                  <td><span class="badge badge-navy">已评</span></td>
-                  <td>命中 9/10 项 v03 重点缺陷，步骤与截图证据规范</td>
+                  <td class="mono"><strong>18.5</strong> / 20</td>
+                  <td><span class="badge badge-navy">扣 1.5 分</span></td>
+                  <td>BUG-04 缺账号异常步骤与截图（-1.0），BUG-07 缺单号（-0.5）</td>
                 </tr>
                 <tr>
                   <td>功能测试</td>
@@ -408,9 +441,9 @@
                 <tr>
                   <td>自动化测试</td>
                   <td><strong>A7 自动化测试报告</strong></td>
-                  <td class="mono"><strong>14</strong> / 15</td>
-                  <td><span class="badge badge-navy">已评</span></td>
-                  <td>术语题全对，4 题 Selenium 脚本通过，1 处断言记录略简</td>
+                  <td class="mono"><strong>14.0</strong> / 15</td>
+                  <td><span class="badge badge-navy">扣 1.0 分</span></td>
+                  <td>术语全对，脚本缺 FX-WARN-EQ（10==10）边界排除断言</td>
                 </tr>
                 <tr>
                   <td>性能测试</td>
@@ -422,9 +455,9 @@
                 <tr>
                   <td>单元测试</td>
                   <td><strong>A11 单元测试报告</strong></td>
-                  <td class="mono"><strong>10</strong> / 10</td>
-                  <td><span class="badge badge-ok">满分</span></td>
-                  <td>源码、测试数据、JUnit 4 代码及通过截图均核验无误</td>
+                  <td class="mono"><strong>9.5</strong> / 10</td>
+                  <td><span class="badge badge-navy">扣 0.5 分</span></td>
+                  <td>JUnit 4 通过，漏测 1 组优惠金额越界异常断言</td>
                 </tr>
                 <tr class="row-missing">
                   <td>接口测试</td>
@@ -438,7 +471,7 @@
                   <td><strong>答卷交付规范</strong></td>
                   <td class="mono"><strong>5</strong> / 5</td>
                   <td><span class="badge badge-ok">满分</span></td>
-                  <td>文件命名 1/1 · 模板结构 2/2 · 报告引用截图与脚本可追溯 2/2</td>
+                  <td>文件命名 1/1 · 模板结构 2/2 · 报告引用证据可追溯 2/2</td>
                 </tr>
               </tbody>
             </table>
@@ -447,21 +480,22 @@
 
         <aside class="col-stack">
           <article class="card cert-card">
-            <img class="cert-watermark" src="../../assets/brand/bailie-motto.svg" alt="">
-            <div class="card-head" style="border-bottom-color: #d6e4f2;">
+            <div class="card-head">
               <div>
                 <h2>实训成绩评定单</h2>
-                <p>第 4 轮 · ERP v03 · 2026-12-07 14:15 交卷快照</p>
+                <p>第 10 轮 · ERP v03 · 2026-12-07 14:15 交卷快照</p>
               </div>
+              <span class="badge badge-navy">7 档趣味评定</span>
             </div>
 
             <div class="score-hero">
               <div class="score-big">
                 <span class="num" data-total-score>89</span>
-                <span class="unit">总分（基础 + 额外）</span>
+                <span class="unit">总分</span>
               </div>
-              <div class="grade-stamp" data-grade-label>良好</div>
+              <div class="grade-stamp tier-a" id="score-grade-stamp">考场乱杀选手</div>
             </div>
+            <p class="tier-quip" id="score-tier-quip">考场乱杀选手：断层领跑，裁判直呼内行</p>
 
             <div class="score-breakdown-row">
               <div class="mini-stat">
@@ -478,13 +512,54 @@
               </div>
             </div>
 
-            <div style="font-size: 12px; font-weight: 600; color: var(--navy-ink);">成绩档位阶梯（按总分评定）</div>
-            <div class="tier-ladder">
-              <div class="tier-cell" data-tier="weak"><strong>待加强</strong><span>&lt;60</span></div>
-              <div class="tier-cell" data-tier="pass"><strong>达标</strong><span>60–79</span></div>
-              <div class="tier-cell is-current" data-tier="good"><strong>良好</strong><span>80–89</span></div>
-              <div class="tier-cell" data-tier="excellent"><strong>优秀</strong><span>90–100</span></div>
-              <div class="tier-cell" data-tier="super"><strong>超满分</strong><span>&gt;100</span></div>
+            <div style="font-size: 12px; font-weight: 600; color: var(--navy-ink);">7 档成绩阶梯（锚定 20 三等 / 30 二等 / 40 一等及高分段）</div>
+            <div class="tier-7-grid">
+              <div class="tier-row" data-tier-row="boss">
+                <span class="t-range">&gt; 100 分</span>
+                <span class="t-name">超满分大魔王</span>
+                <span class="t-desc">把出题人藏的 Bug 全揪出来了</span>
+              </div>
+              <div class="tier-row" data-tier-row="master">
+                <span class="t-range">90–100 分</span>
+                <span class="t-name">测试界扫地僧</span>
+                <span class="t-desc">满分边缘游走，妥妥天花板</span>
+              </div>
+              <div class="tier-row is-current" data-tier-row="ace">
+                <span class="t-range">60–89 分</span>
+                <span class="t-name">考场乱杀选手</span>
+                <span class="t-desc">断层领跑，裁判直呼内行</span>
+              </div>
+              <div class="tier-row" data-tier-row="gold">
+                <span class="t-range">40–59 · 一等</span>
+                <span class="t-name">一等奖扛把子</span>
+                <span class="t-desc">实打实一等奖水平，已经很强</span>
+              </div>
+              <div class="tier-row" data-tier-row="silver">
+                <span class="t-range">30–39 · 二等</span>
+                <span class="t-name">二等奖稳拿捏</span>
+                <span class="t-desc">实力在线，离一等一步之遥</span>
+              </div>
+              <div class="tier-row" data-tier-row="bronze">
+                <span class="t-range">20–29 · 三等</span>
+                <span class="t-name">三等奖已锁单</span>
+                <span class="t-desc">奖状已在路上，再冲二等</span>
+              </div>
+              <div class="tier-row" data-tier-row="warm">
+                <span class="t-range">&lt; 20 分</span>
+                <span class="t-name">刚进考场热身</span>
+                <span class="t-desc">离三等奖就差临门一脚</span>
+              </div>
+            </div>
+
+            <div class="preview-strip" role="group" aria-label="试看不同分数档位效果">
+              <span class="preview-strip-label">档位效果试看：</span>
+              <button class="preview-pill is-active" type="button" data-preview-score="real">本轮实测</button>
+              <button class="preview-pill" type="button" data-preview-score="16">16分</button>
+              <button class="preview-pill" type="button" data-preview-score="24">24分</button>
+              <button class="preview-pill" type="button" data-preview-score="35">35分</button>
+              <button class="preview-pill" type="button" data-preview-score="48">48分</button>
+              <button class="preview-pill" type="button" data-preview-score="90">90分</button>
+              <button class="preview-pill" type="button" data-preview-score="101">101分</button>
             </div>
           </article>
 
@@ -492,7 +567,7 @@
             <div class="card-head">
               <div>
                 <h3>额外分核验明细（自动 / 复盘来源）</h3>
-                <p>参考答案之外的独立有效缺陷每项 +1 分；复盘确认后实时更新总分与档位。</p>
+                <p>参考答案之外的独立有效缺陷每项 +1 分；确认 #EX-04 后实时从 89 分跃升至 90 分（测试界扫地僧）。</p>
               </div>
             </div>
 
@@ -528,7 +603,7 @@
                 </div>
                 <p>参考答案之外的候选缺陷：调拨数量大于源仓现存量时仍允许提交审核。可复盘复现后补记额外分：</p>
                 <div>
-                  <button class="btn btn-teal btn-sm" type="button" data-ex4-toggle>复盘确认有效（+1 分 → 90 分优秀）</button>
+                  <button class="btn btn-teal btn-sm" type="button" data-ex4-toggle>确认有效（+1 分 → 90 分扫地僧）</button>
                 </div>
               </div>
             </div>
@@ -539,118 +614,123 @@
 
     <!-- ==================== 视图 4：历史轮次与对照复盘 ==================== -->
     <section class="view-panel" data-view="review" aria-label="视图4：历史轮次与对照复盘工作台">
-      <div class="folio-grid">
-        <div class="col-stack">
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h2>答卷源文件与 ERP v03 参考答案对照</h2>
-                <p id="review-round-summary">第 4 轮（当前） · ERP v03 · 交卷时间 2026-12-07 14:15 · 缺交 A13 接口测试报告 · 含 1 项待核验额外缺陷</p>
-              </div>
-              <span class="badge badge-navy">保留原文件名与目录结构</span>
+      <!-- Top Control Strip: 10-Round Fixed-Height Vertical History + File Tree + Extra Bug Verify -->
+      <div class="review-top-grid">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>本地历史训练轮次</h3>
+              <p>共 10 条本地记录，支持区域内竖向滚动切换查看。</p>
             </div>
+            <span class="badge badge-navy">10 轮留档</span>
+          </div>
+          <div class="history-scroll" id="history-list" aria-label="历史训练轮次竖向滚动列表"></div>
+        </article>
 
-            <div class="diff-split">
-              <div class="code-pane">
-                <div class="code-pane-head">
-                  <span id="diff-student-title">08-A4-Bug清单.xls（节选）</span>
-                  <span class="badge badge-muted">交卷快照</span>
-                </div>
-                <pre id="diff-student-code"></pre>
-              </div>
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>答卷原目录树</h3>
+              <p><span class="mono">archive/round-10/</span> · 点击文件切换双栏对照</p>
+            </div>
+          </div>
+          <ul class="file-tree">
+            <li><button class="tree-item is-selected" type="button" data-file-key="plan"><span>📄 08-A2-测试计划.doc</span><span class="badge badge-danger">-1.0 分</span></button></li>
+            <li><button class="tree-item" type="button" data-file-key="bug"><span>📊 08-A4-Bug清单.xls</span><span class="badge badge-danger">-1.5 分</span></button></li>
+            <li><button class="tree-item" type="button" data-file-key="py"><span>🐍 scripts/A7_页面查询.py</span><span class="badge badge-danger">-1.0 分</span></button></li>
+            <li><button class="tree-item" type="button" data-file-key="java"><span>☕ unit/SettlementRuleTest.java</span><span class="badge badge-danger">-0.5 分</span></button></li>
+            <li><div class="tree-item is-missing"><span>⚠ 08-A13-接口测试报告.doc</span><span class="badge badge-danger">缺交 · 0 分</span></div></li>
+          </ul>
+        </article>
 
-              <div class="code-pane">
-                <div class="code-pane-head">
-                  <span id="diff-ref-title">ERP v03 参考答案 · 重点缺陷对照</span>
-                  <span class="badge badge-ok">版本 v03 标准</span>
-                </div>
-                <pre id="diff-ref-code"></pre>
-              </div>
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>额外缺陷复盘核验</h3>
+              <p>联动总分：<strong class="mono" data-real-total>89</strong> 分 · <strong data-real-grade>考场乱杀选手</strong></p>
             </div>
-          </article>
+            <span class="badge badge-warn" data-ex4-badge>待核验</span>
+          </div>
+          <div class="extra-item is-pending" data-ex4-card>
+            <div class="extra-item-top">
+              <strong class="mono">#EX-04 · TR-TRANSFER 跨仓负库存</strong>
+            </div>
+            <p>使用 <span class="mono">stocklead</span> 录入 4 件跨仓调拨超源仓余量时未阻断。复现确认后可实时补记 +1 分并刷新档位：</p>
+            <div>
+              <button class="btn btn-teal btn-sm" type="button" data-ex4-toggle>确认有效（+1 分 → 90 分扫地僧）</button>
+            </div>
+          </div>
+        </article>
+      </div>
 
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h3>重跑程序核验与实时输出</h3>
-                <p>可基于本轮保存的源程序在本地测试机重新执行 Selenium（A7）与 JUnit 4（A11）核验结果。</p>
-              </div>
-              <button class="btn btn-primary btn-sm" type="button" id="btn-rerun-tests">重跑 A7 / A11 核验</button>
-            </div>
-            <div class="console-box" id="rerun-console">
-              <div class="dim-line">[14:16:02] &gt; py -3.13 scripts\A7_页面查询.py --base http://127.0.0.1:13000</div>
-              <div class="ok-line">test_01_refund_with_fee (FX-RETURN-FEE=105.00) ... ok</div>
-              <div class="ok-line">test_02_refund_without_fee (FX-RETURN-ZERO=100.00) ... ok</div>
-              <div class="ok-line">test_03_stock_threshold (FX-WARN-LOW=1, EQ/HIGH excluded) ... ok</div>
-              <div class="ok-line">test_04_stock_value (FX-PRICE=23.40) ... ok  [Ran 4 tests in 18.4s]</div>
-              <div class="dim-line">[14:16:22] &gt; java -cp junit-4.13.2.jar;unit org.junit.runner.JUnitCore SettlementRuleTest</div>
-              <div class="ok-line">OK (3 tests, 0 failures, 0 errors) · 与成绩单自动判分一致</div>
-            </div>
-          </article>
+      <!-- Main Full-Width Dual Independent-Scroll Word Document / Code Editor Comparison -->
+      <article class="card" style="margin-bottom: 18px;">
+        <div class="card-head">
+          <div>
+            <h2>源文件与参考答案双栏对照（含行内扣分批注）</h2>
+            <p id="review-round-summary">第 10 轮 · ERP v03 · 2026-12-07 14:15 · 总分 89 分（考场乱杀选手）· 缺交 A13 · 含 1 项待核验额外缺陷</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-navy" id="compare-mode-badge">Word 文档双栏独立滚动对照</span>
+            <span class="badge badge-danger" id="compare-deduct-badge">发现 1 处扣分 · -1.0 分</span>
+          </div>
         </div>
 
-        <aside class="col-stack">
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h3>本地历史训练轮次</h3>
-                <p>每轮答卷独立留档，换用新 ERP 版本后仍可回看历史版本与对应参考答案。</p>
-              </div>
-            </div>
-            <div class="round-tabs">
-              <button class="round-tab is-active" type="button" data-round-key="r4">
-                <strong>第 4 轮 · v03</strong>
-                <span><b data-total-score>89</b> 分 · <b data-grade-label>良好</b></span>
-              </button>
-              <button class="round-tab" type="button" data-round-key="r3">
-                <strong>第 3 轮 · v07</strong>
-                <span>93 分 · 优秀</span>
-              </button>
-              <button class="round-tab" type="button" data-round-key="r2">
-                <strong>第 2 轮 · v01</strong>
-                <span>78 分 · 达标</span>
-              </button>
-            </div>
-          </article>
+        <div class="compare-toolbar">
+          <div class="file-switch-bar" role="tablist" aria-label="快捷切换对照文件">
+            <button class="file-tab is-selected" type="button" data-file-key="plan">08-A2-测试计划.doc（文档）</button>
+            <button class="file-tab" type="button" data-file-key="bug">08-A4-Bug清单.xls（表格）</button>
+            <button class="file-tab" type="button" data-file-key="py">scripts/A7_页面查询.py（代码）</button>
+            <button class="file-tab" type="button" data-file-key="java">unit/SettlementRuleTest.java（代码）</button>
+          </div>
+          <span style="font-size:12px;color:var(--ink-muted);">左右两栏各自独立纵向滚动，左侧红色标注为扣分批注，右侧绿色标注为标准得分点</span>
+        </div>
 
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h3>答卷原目录树（点击切换对照）</h3>
-                <p><span class="mono">archive/round-04/</span></p>
+        <div class="dual-viewer">
+          <div class="pane-frame">
+            <div class="pane-bar">
+              <div class="pane-bar-title">
+                <strong id="pane-student-title">08-A2-测试计划.doc（选手答卷）</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button class="btn btn-outline btn-sm" type="button" id="btn-jump-deduct" style="padding:3px 8px;font-size:11.5px;">定位扣分 ↓</button>
+                <span class="badge badge-danger">答卷原件 · 含扣分批注</span>
               </div>
             </div>
-            <ul class="file-tree">
-              <li><button class="tree-item is-selected" type="button" data-file-key="bug"><span>📄 08-A4-Bug清单.xls</span><span class="badge badge-navy">对照中</span></button></li>
-              <li><button class="tree-item" type="button" data-file-key="py"><span>🐍 scripts/A7_页面查询.py</span><span class="badge badge-ok">4/4 通过</span></button></li>
-              <li><button class="tree-item" type="button" data-file-key="java"><span>☕ unit/SettlementRuleTest.java</span><span class="badge badge-ok">3/3 通过</span></button></li>
-              <li><button class="tree-item" type="button" data-file-key="plan"><span>📄 08-A2-测试计划.doc</span><span class="badge badge-muted">5/5</span></button></li>
-              <li><button class="tree-item" type="button" data-file-key="cases"><span>📄 08-A3-测试用例.xls</span><span class="badge badge-muted">14/15</span></button></li>
-              <li><button class="tree-item" type="button" data-file-key="jmx"><span>📊 perf/A9-库存预警.jmx</span><span class="badge badge-muted">15/15</span></button></li>
-              <li><div class="tree-item is-missing"><span>⚠ 08-A13-接口测试报告.doc</span><span class="badge badge-danger">缺交</span></div></li>
-            </ul>
-          </article>
+            <div class="pane-scroll" id="pane-student-scroll" aria-label="左侧选手答卷可独立滚动区"></div>
+          </div>
 
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h3>额外缺陷复盘核验</h3>
-                <p>当前联动预览：总分 <strong class="mono" data-total-score>89</strong> 分 · <strong data-grade-label>良好</strong></p>
+          <div class="pane-frame">
+            <div class="pane-bar">
+              <div class="pane-bar-title">
+                <strong id="pane-ref-title">ERP v03 参考答案 · A2 测试计划</strong>
               </div>
-              <span class="badge badge-warn" data-ex4-badge>待核验</span>
+              <span class="badge badge-ok">ERP v03 标准参考</span>
             </div>
-            <div class="extra-item is-pending" data-ex4-card>
-              <div class="extra-item-top">
-                <strong class="mono">#EX-04 · TR-TRANSFER 跨仓调拨负库存</strong>
-              </div>
-              <p>使用 <span class="mono">stocklead</span> 录入 4 件调拨至 15 号仓时，未触发源仓库存不足阻断。请复现后确认是否计入额外分：</p>
-              <div>
-                <button class="btn btn-teal btn-sm" type="button" data-ex4-toggle>复盘确认有效（+1 分 → 90 分优秀）</button>
-              </div>
-            </div>
-          </article>
-        </aside>
-      </div>
+            <div class="pane-scroll" id="pane-ref-scroll" aria-label="右侧参考答案可独立滚动区"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bottom Rerun Verification Strip -->
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>重跑程序核验与实时输出</h3>
+            <p>基于本轮保存的源程序在功能测试机（<span class="mono">http://127.0.10.1:13000</span>）重新执行 Selenium（A7）与 JUnit 4（A11）核验。</p>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" id="btn-rerun-tests">重跑 A7 / A11 核验</button>
+        </div>
+        <div class="console-box" id="rerun-console">
+          <div class="dim-line">[14:16:02] &gt; py -3.13 scripts\A7_页面查询.py --base http://127.0.10.1:13000</div>
+          <div class="ok-line">test_01_refund_with_fee (FX-RETURN-FEE=105.00) ... ok</div>
+          <div class="ok-line">test_02_refund_without_fee (FX-RETURN-ZERO=100.00) ... ok</div>
+          <div class="ok-line">test_03_stock_threshold (FX-WARN-LOW=1; 缺 FX-WARN-EQ/HIGH 边界断言 -1.0 分) ... partial</div>
+          <div class="ok-line">test_04_stock_value (FX-PRICE=23.40) ... ok  [Ran 4 tests in 18.2s]</div>
+          <div class="dim-line">[14:16:22] &gt; java -cp junit-4.13.2.jar;unit org.junit.runner.JUnitCore SettlementRuleTest</div>
+          <div class="ok-line">OK (3 tests; 缺 1 组优惠越界异常断言 -0.5 分) · 与成绩单自动判分一致</div>
+        </div>
+      </article>
     </section>
   </main>
 
@@ -659,10 +739,10 @@
     <div class="modal-dialog">
       <div class="modal-head">
         <h3 id="modal-title">确认交卷并归档判分</h3>
-        <span class="badge badge-navy">第 4 轮 · ERP v03</span>
+        <span class="badge badge-navy">第 10 轮 · ERP v03</span>
       </div>
       <div class="modal-body">
-        <p style="margin: 0;">交卷后将锁定本轮计时，并按原文件名与目录结构保存 <span class="mono">C:\ERP-Training\submission\round-04</span> 中的全部文件用于自动判分与复盘。</p>
+        <p style="margin: 0;">交卷后将锁定本轮计时，并按原文件名与目录结构保存 <span class="mono">C:\ERP-Training\submission\round-10</span> 中的全部文件用于自动判分与复盘。</p>
         <div class="modal-checklist">
           <strong>当前目录预检提示：</strong>已检测到 A2、A3、A4、A5、A7、A9、A11 共 7 项交付与源程序；<strong>尚未检测到 A13 接口测试报告</strong>，直接交卷该项将记 0 分并标注缺交。
         </div>

@@ -1,0 +1,14 @@
+:80 {
+    handle /healthz {
+        rewrite * /jshERP-boot/platformConfig/getPlatform/checkcodeFlag
+        reverse_proxy api:9999
+    }
+    handle /jshERP-boot/* {
+        reverse_proxy api:9999
+    }
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

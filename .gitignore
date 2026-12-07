@@ -1,0 +1,31 @@
+# Artifacts & local runtime
+.artifacts/
+runtime/
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets & local env
+.env
+.env.*
+赛后训练资料/03 ERP部署/.训练密钥.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Node / JS
+node_modules/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+.claude/
+

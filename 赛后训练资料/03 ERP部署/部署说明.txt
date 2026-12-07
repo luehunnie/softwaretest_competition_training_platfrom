@@ -1,0 +1,51 @@
+华夏ERP训练环境部署
+
+本目录包含华夏ERP训练版源码、Apache 2.0 许可证、两套实例共用的初始数据，以及 Windows 和 Linux 启动脚本。运行环境使用 Docker Engine、Docker Compose v2 和 BuildKit。首次构建需要访问镜像仓库、Maven Central、npm 和 PyPI。启动前保持 Docker 已运行。
+
+使用 CentOS 7 时，宿主机需已经装好可运行本包 Linux 容器镜像的 Docker Engine、Docker Compose v2 和 BuildKit。本次启动实测在 macOS 的 Docker Desktop Linux 引擎完成，CentOS 7 宿主机待验证。
+
+一台主机模拟两台服务器
+
+Linux 在本目录运行 ./启动ERP.sh 双实例。
+Windows 在本目录的 PowerShell 运行 .\启动ERP.ps1 -Mode both。
+功能 ERP http://127.0.0.1:13000/，管理员重置 http://127.0.0.1:8080/。
+性能 ERP http://127.0.0.1:13001/，管理员重置 http://127.0.0.1:8081/。
+每套实例各有自己的 MySQL、Redis 和训练数据。重复启动继续使用原来的数据。
+
+两台主机分别部署
+
+功能机运行 ./启动ERP.sh 功能，Windows 对应 .\启动ERP.ps1 -Mode function。
+性能机运行 ./启动ERP.sh 性能，Windows 对应 .\启动ERP.ps1 -Mode performance。
+两台主机各自选用训练网的本机 IP 绑定 ERP。Linux 可用下列命令替换地址后执行。
+  ERP_BIND=训练机本机IP ERP_WEB_PORT=13000 ERP_RESET_PORT=8080 ./启动ERP.sh 功能
+  ERP_BIND=训练机本机IP ERP_WEB_PORT=13000 ERP_RESET_PORT=8080 ./启动ERP.sh 性能
+Windows 先在 PowerShell 设置 $env:ERP_BIND、$env:ERP_WEB_PORT、$env:ERP_RESET_PORT，再运行与该机分工对应的脚本。
+训练工位只需用浏览器访问对应的 ERP 地址，无需服务器账号。给学员的地址使用训练网 IP 和各机的 ERP 端口。
+
+启动后确认
+
+访问 ERP 地址的 /healthz，成功返回 HTTP 200 和正文 1。它读取当前验证码配置。然后进入 ERP 登录页，按页面识别验证码。接口基地址是同一地址加 /jshERP-boot，正常登录后在浏览器开发者工具的「网络」中查看合法查询请求的 X-Access-Token。
+
+训练账号
+
+两套实例都使用表内账号和训练初始密码 Training!2026。多账号同时操作时，分别用不同浏览器配置文件或普通窗口和无痕窗口登录。
+系统管理员    trainingadmin
+采购主管      purchaselead       采购专员  purchase01、purchase02
+销售主管      saleslead          销售专员  sales01、sales02
+仓库主管      stocklead          仓库专员  stock01
+财务主管      finlead            财务专员  fin01
+固定单据日期为 2026-11-25。按单号检索前，把查询日期覆盖到这一天。
+如系统直到开放后仍在启动，查看对应实例的状态和日志。
+  docker compose --env-file .训练密钥.env -p erp-training-function ps
+  docker compose --env-file .训练密钥.env -p erp-training-function logs --tail 100
+性能机把项目名换为 erp-training-performance。
+
+管理员重置
+
+在该机本地浏览器打开对应重置地址。暂停本实例上的练习，输入启动目录 .训练密钥.env 中的 ERP_RESET_KEY，勾选确认并提交。重置会重新导入本实例的账号和业务样本，并注销该实例的所有会话。8080 或 8081 只绑定部署主机的环回地址。数据库和 Redis 端口只在各自容器网络内可用。
+
+停止实例
+
+  docker compose --env-file .训练密钥.env -p erp-training-function stop
+  docker compose --env-file .训练密钥.env -p erp-training-performance stop
+保留 .训练密钥.env 与本机训练数据库，便于后续启动。

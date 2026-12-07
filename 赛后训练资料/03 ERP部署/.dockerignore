@@ -1,0 +1,7 @@
+**/.git
+**/.DS_Store
+**/node_modules
+**/target
+**/dist
+.训练密钥.env
+**/__pycache__

@@ -1,0 +1,87 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: jsh_erp
+      MYSQL_USER: erp_training
+      MYSQL_PASSWORD: ${ERP_DB_PASSWORD:?先运行启动脚本}
+      MYSQL_ROOT_PASSWORD: ${ERP_DB_ROOT_PASSWORD:?先运行启动脚本}
+      TZ: Asia/Shanghai
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./源码/jshERP-boot/docs/jsh_erp.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./数据/20练习业务.sql:/docker-entrypoint-initdb.d/20-business.sql:ro
+      - ./数据/30训练账号与业务.sql:/docker-entrypoint-initdb.d/30-training.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol TCP -h 127.0.0.1 -u "$$MYSQL_USER" -D jsh_erp -Nse "SELECT 1 FROM jsh_user WHERE id=63 AND isystem=1 AND department IS NOT NULL" | grep -qx 1']
+      start_period: 90s
+      interval: 5s
+      timeout: 4s
+      retries: 24
+    restart: unless-stopped
+  cache:
+    image: redis:6.2-alpine
+    restart: unless-stopped
+  api:
+    image: erp-training-api:local
+    build:
+      context: .
+      dockerfile: 构建/后端.Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: 'jdbc:mysql://db:3306/jsh_erp?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&allowMultiQueries=true&useCursorFetch=true&defaultFetchSize=500&rewriteBatchedStatements=true'
+      SPRING_DATASOURCE_USERNAME: erp_training
+      SPRING_DATASOURCE_PASSWORD: ${ERP_DB_PASSWORD:?先运行启动脚本}
+      SPRING_REDIS_HOST: cache
+      SPRING_REDIS_PASSWORD: ''
+      TZ: Asia/Shanghai
+      ERP_TRAINING_PERFORMANCE: ${ERP_TRAINING_PERFORMANCE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/9999
+          printf 'GET /jshERP-boot/platformConfig/getPlatform/checkcodeFlag HTTP/1.0\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == *" 200 "* ]]
+      start_period: 45s
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+  web:
+    image: erp-training-web:local
+    build:
+      context: .
+      dockerfile: 构建/前端.Dockerfile
+    ports:
+      - '${ERP_BIND:-127.0.0.1}:${ERP_WEB_PORT:-13000}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  reset:
+    image: erp-training-reset:local
+    build:
+      context: .
+      dockerfile: 构建/重置.Dockerfile
+    environment:
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?先运行启动脚本}
+      ERP_RESET_KEY: ${ERP_RESET_KEY:?先运行启动脚本}
+      ERP_TRAINING_PERFORMANCE: ${ERP_TRAINING_PERFORMANCE:-false}
+    ports:
+      - '127.0.0.1:${ERP_RESET_PORT:-8080}:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    restart: unless-stopped
+volumes:
+  db-data:

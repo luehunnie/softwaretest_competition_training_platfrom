@@ -5,18 +5,17 @@
   let remainingSec = 3 * 3600 + 42 * 60 + 18;
   let timerPaused = false;
   let extraConfirmed = false;
-  let previewScore = null;
   let activeRoundId = "r10";
   let activeFileKey = "plan";
 
   const TIERS = [
-    { key: "warm", min: -Infinity, max: 20, name: "刚进考场热身", desc: "离三等奖就差临门一脚", cls: "tier-warm", badge: "badge-warn" },
-    { key: "bronze", min: 20, max: 30, name: "三等奖已锁单", desc: "奖状已在路上，再冲二等", cls: "tier-bronze", badge: "badge-warn" },
-    { key: "silver", min: 30, max: 40, name: "二等奖稳拿捏", desc: "实力在线，离一等一步之遥", cls: "tier-silver", badge: "badge-navy" },
-    { key: "gold", min: 40, max: 60, name: "一等奖扛把子", desc: "实打实一等奖水平，已经很强", cls: "tier-gold", badge: "badge-navy" },
-    { key: "ace", min: 60, max: 90, name: "考场乱杀选手", desc: "断层领跑，裁判直呼内行", cls: "tier-a", badge: "badge-navy" },
-    { key: "master", min: 90, max: 100.0001, name: "测试界扫地僧", desc: "满分边缘游走，妥妥天花板", cls: "tier-s", badge: "badge-ok" },
-    { key: "boss", min: 100.0001, max: Infinity, name: "超满分大魔王", desc: "把出题人藏的 Bug 全揪出来了", cls: "tier-ss", badge: "badge-ok" }
+    { key: "warm",   min: -Infinity, max: 20,       name: "刚进考场热身", badge: "badge-warn" },
+    { key: "bronze", min: 20,        max: 30,       name: "三等奖已锁单", badge: "badge-warn" },
+    { key: "silver", min: 30,        max: 40,       name: "二等奖稳拿捏", badge: "badge-navy" },
+    { key: "gold",   min: 40,        max: 60,       name: "一等奖扛把子", badge: "badge-navy" },
+    { key: "ace",    min: 60,        max: 90,       name: "考场乱杀选手", badge: "badge-navy" },
+    { key: "master", min: 90,        max: 100.0001, name: "测试界扫地僧", badge: "badge-ok" },
+    { key: "boss",   min: 100.0001,  max: Infinity, name: "超满分大魔王", badge: "badge-ok" }
   ];
 
   function getTier(score) {
@@ -27,19 +26,18 @@
   }
 
   const HISTORY_ROUNDS = [
-    { id: "r10", num: "第 10 轮", ver: "ERP v03", date: "2026-12-07 14:15", score: 89, note: "缺交 A13 · 含 1 项待核验额外缺陷", current: true },
-    { id: "r9",  num: "第 9 轮",  ver: "ERP v07", date: "2026-12-05 16:40", score: 102, note: "8 份交付齐全 · 额外分 +4 分" },
-    { id: "r8",  num: "第 8 轮",  ver: "ERP v01", date: "2026-12-03 15:20", score: 94,  note: "8 份交付齐全 · 额外分 +2 分" },
-    { id: "r7",  num: "第 7 轮",  ver: "ERP v05", date: "2026-12-01 11:05", score: 76,  note: "8 份交付齐全 · 自动化 1 题超时" },
-    { id: "r6",  num: "第 6 轮",  ver: "ERP v09", date: "2026-11-28 16:10", score: 54,  note: "功能与性能稳健 · 单元部分未完成" },
-    { id: "r5",  num: "第 5 轮",  ver: "ERP v02", date: "2026-11-26 14:30", score: 45,  note: "已达一等奖水平 · 需补齐接口断言" },
-    { id: "r4",  num: "第 4 轮",  ver: "ERP v08", date: "2026-11-23 17:00", score: 36,  note: "用例与 Bug 规范较好 · 自动化待提速" },
-    { id: "r3",  num: "第 3 轮",  ver: "ERP v04", date: "2026-11-20 15:45", score: 26,  note: "完成功能主线与基础计划" },
-    { id: "r2",  num: "第 2 轮",  ver: "ERP v06", date: "2026-11-18 10:25", score: 21,  note: "首次独立跑通功能与接口流程" },
-    { id: "r1",  num: "第 1 轮",  ver: "ERP v10", date: "2026-11-15 16:50", score: 16,  note: "环境熟悉轮次 · 初步探索 ERP 业务" }
+    { id: "r10", num: "第 10 轮", ver: "v03", date: "12-07 14:15", score: 89,  note: "缺交 A13 · 含 1 项待核验额外缺陷", current: true },
+    { id: "r9",  num: "第 9 轮",  ver: "v07", date: "12-05 16:40", score: 102, note: "8 份交付齐全 · 额外分 +4 分" },
+    { id: "r8",  num: "第 8 轮",  ver: "v01", date: "12-03 15:20", score: 94,  note: "8 份交付齐全 · 额外分 +2 分" },
+    { id: "r7",  num: "第 7 轮",  ver: "v05", date: "12-01 11:05", score: 76,  note: "8 份交付齐全 · 自动化 1 题超时" },
+    { id: "r6",  num: "第 6 轮",  ver: "v09", date: "11-28 16:10", score: 54,  note: "功能与性能稳健 · 单元部分未完成" },
+    { id: "r5",  num: "第 5 轮",  ver: "v02", date: "11-26 14:30", score: 45,  note: "已达一等奖水平 · 需补齐接口断言" },
+    { id: "r4",  num: "第 4 轮",  ver: "v08", date: "11-23 17:00", score: 36,  note: "用例与 Bug 规范较好 · 自动化待提速" },
+    { id: "r3",  num: "第 3 轮",  ver: "v04", date: "11-20 15:45", score: 26,  note: "完成功能主线与基础计划" },
+    { id: "r2",  num: "第 2 轮",  ver: "v06", date: "11-18 10:25", score: 21,  note: "首次独立跑通功能与接口流程" },
+    { id: "r1",  num: "第 1 轮",  ver: "v10", date: "11-15 16:50", score: 16,  note: "环境熟悉轮次 · 初步探索 ERP 业务" }
   ];
 
-  /* Dual-pane Word Document & Syntax Code Datasets */
   function buildDocPlanStudent() {
     return `
       <div class="doc-sheet">
@@ -48,14 +46,14 @@
           <span>选手提交文档 · 第 10 轮 · ERP v03 · 2026-12-07</span>
         </div>
         <div class="doc-h">一、测试目标与双机范围</div>
-        <p class="doc-p">4 小时内协同完成华夏 ERP（v03）功能、自动化、性能、单元与接口测试。功能机地址 <code>http://127.0.10.1:13000</code>，性能机地址 <code>http://127.0.20.1:13000</code>（仅用于压测），基准单据日 <code>2026-11-25</code>。</p>
+        <p class="doc-p">4 小时内双人协同完成华夏 ERP（v03）功能、自动化、性能、单元与接口测试。功能机地址 <code>http://127.0.10.1:13000</code>，性能机地址 <code>http://127.0.20.1:13000</code>（仅用于压测），基准单据日 <code>2026-11-25</code>。</p>
 
         <div class="doc-h">二、测试风险识别与应对措施</div>
         <div class="doc-deduct-block">
           <div class="orig-text">暂无特殊风险，按计划依次推进即可。</div>
           <div class="deduct-callout">
             <span class="deduct-pts">-1.0 分</span>
-            <span><strong>扣分依据（A2 风险与预案缺失）：</strong>未识别并发写入污染、双机混用及检索未覆盖基准日 <code>2026-11-25</code> 等核心风险，也未给出通过 <code>127.0.10.1:8080</code> / <code>127.0.20.1:8080</code> 复位 ERP 与留证回退策略。</span>
+            <span><strong>缺少风险识别与应对预案：</strong>未识别并发写入数据污染、双机混用及检索未覆盖基准日 <code>2026-11-25</code> 等风险，未写明通过 <code>127.0.10.1:8080</code> / <code>127.0.20.1:8080</code> 复位 ERP 与回退留证措施。</span>
           </div>
         </div>
 
@@ -75,7 +73,7 @@
         <p class="doc-p">功能测试采用等价类划分、边界值分析与多账号并发状态切换法（使用 Chrome 多配置文件登录 sales01/sales02 等 11 个账号）；自动化脚本基于 Python 3.13 + Selenium 4.27 覆盖 4 项重点单据校验；单元测试基于 Temurin JDK 21 + JUnit 4 验证结算规则临界值。</p>
 
         <div class="doc-h">五、交付物命名与准出标准</div>
-        <p class="doc-p">所有报告均沿用提交模板字段与结构，前缀统一编号 <code>08-</code>，确保报告中引用的每一张截图、Python 脚本与 Java 工程文件均可在提交目录中直接追溯，倒计时结束前 15 分钟冻结修改并复核目录。</p>
+        <p class="doc-p">所有报告沿用提交模板字段与结构，前缀统一编号 <code>08-</code>，确保报告引用的每一张截图、Python 脚本与 Java 工程文件均可在提交目录中直接追溯。</p>
       </div>`;
   }
 
@@ -124,16 +122,16 @@
           <h4>08-A4 华夏 ERP 缺陷清单（Bug 清单）</h4>
           <span>选手提交表格 · 第 10 轮 · ERP v03 · 得分 18.5 / 20</span>
         </div>
-        <p class="doc-p">测试环境：功能测试机 <code>http://127.0.10.1:13000</code> · 单据基准日：<code>2026-11-25</code> · 共提交有效缺陷 10 条（含 4 条参考外发现）。</p>
+        <p class="doc-p">测试环境：功能测试机 <code>http://127.0.10.1:13000</code> · 单据基准日：<code>2026-11-25</code>。</p>
         <table class="doc-table">
           <thead>
-            <tr><th style="width:14%">编号</th><th style="width:16%">模块/单号</th><th style="width:46%">问题描述与复现步骤</th><th style="width:24%">证据截图</th></tr>
+            <tr><th style="width:14%">编号</th><th style="width:17%">模块/单号</th><th style="width:46%">问题描述与复现步骤</th><th style="width:23%">证据截图</th></tr>
           </thead>
           <tbody>
             <tr>
               <td class="mono"><strong>BUG-01</strong></td>
               <td>采购退货<br><span class="mono">FX-RETURN-FEE</span></td>
-              <td>采购退货含其他费用 5.00 时，列表“待退金额”显示 100.00，漏计 other_money（预期 105.00）。使用 purchaselead 查询 2026-11-25 单据可稳定复现。</td>
+              <td>采购退货含其他费用 5.00 时，列表“待退金额”显示 100.00，漏计 other_money（预期 105.00）。</td>
               <td class="mono">A7-01.png</td>
             </tr>
             <tr class="doc-cell-err">
@@ -143,7 +141,7 @@
                 <div>切换账号后右上角显示身份不对。</div>
                 <div class="deduct-callout">
                   <span class="deduct-pts">-1.0 分</span>
-                  <span>仅写结论，未说明具体登录账号序列、复现操作步骤，且未提供可核验的证据截图。</span>
+                  <span>仅写现象，缺少登录账号切换步骤与账号异常截图证据。</span>
                 </div>
               </td>
               <td class="mono">（未附截图）</td>
@@ -151,25 +149,25 @@
             <tr>
               <td class="mono"><strong>BUG-02</strong></td>
               <td>库存预警<br><span class="mono">FX-WARN-LOW</span></td>
-              <td>商品库存 9 低于安全下限 10，预警列表正确命中，但安全下限相等商品 FX-WARN-EQ 在刷新筛选后偶发残留。</td>
+              <td>商品库存 9 低于安全下限 10，预警列表命中，但安全下限相等商品 FX-WARN-EQ 在刷新后偶发残留。</td>
               <td class="mono">A7-03.png</td>
             </tr>
             <tr>
               <td class="mono"><strong>BUG-03</strong></td>
               <td>销售协作<br><span class="mono">TR-SALES-COOP</span></td>
-              <td>普通窗口登录 sales01、无痕窗口登录 sales02 同时编辑草稿销售单并先后保存，后者直接覆盖前序审核状态且无并发提示。</td>
+              <td>普通窗口登录 sales01、无痕窗口登录 sales02 同时编辑草稿销售单并先后保存，后者直接覆盖审核状态。</td>
               <td class="mono">TR-SALES-COOP-sales02.png</td>
             </tr>
             <tr>
               <td class="mono"><strong>BUG-05</strong></td>
               <td>财务收入<br><span class="mono">TR-FIN-IN</span></td>
-              <td>财务收入单列表金额显示 23.4，点开详情显示 23.40，小计汇总存在浮点舍入不一致。</td>
-              <td class="mono">TR-FIN-IN-列表.png<br>TR-FIN-IN-详情.png</td>
+              <td>财务收入单列表金额显示 23.4，点开详情显示 23.40，小计汇总存在小数展示差异。</td>
+              <td class="mono">TR-FIN-IN-列表.png</td>
             </tr>
             <tr>
               <td class="mono"><strong>BUG-06</strong></td>
               <td>进销存报表<br><span class="mono">FX-PRICE</span></td>
-              <td>查询 2026-11-01 至 2026-11-30 进销存汇总，本期总结存 3.00，但总结存金额未按移动加权单价重算。</td>
+              <td>查询 2026-11-01 至 2026-11-30 进销存汇总，本期总结存 3.00，总结存金额未按移动加权单价重算。</td>
               <td class="mono">A7-04.png</td>
             </tr>
             <tr class="doc-cell-err">
@@ -179,7 +177,7 @@
                 <div>反审核入库单后库存数量未扣减回原值。</div>
                 <div class="deduct-callout">
                   <span class="deduct-pts">-0.5 分</span>
-                  <span>缺少测试单据编号（如 <code>TR-PUR-IN</code>）与基准日期说明，且未标注缺陷严重级别。</span>
+                  <span>缺少测试单号（如 <code>TR-PUR-IN</code>）、基准日期与严重度字段。</span>
                 </div>
               </td>
               <td class="mono">BUG07-stock.png</td>
@@ -187,7 +185,7 @@
             <tr>
               <td class="mono"><strong>BUG-EX4</strong></td>
               <td>调拨出库<br><span class="mono">TR-TRANSFER</span></td>
-              <td>stocklead 发起跨仓调拨 4 件超出源仓可用余量时未拦截，提交后源仓现存量变为负数（候选额外缺陷，待复盘核验）。</td>
+              <td>stocklead 发起跨仓调拨 4 件超出源仓余量时未拦截，源仓现存量变为负数（待复盘核验）。</td>
               <td class="mono">TR-TRANSFER-neg.png</td>
             </tr>
           </tbody>
@@ -202,24 +200,24 @@
           <h4>ERP v03 参考答案 · A4 重点缺陷对照表（满分 20 分）</h4>
           <span>标准评分对照 · 有效缺陷 + 重点覆盖 + 记录规范 + 证据截图</span>
         </div>
-        <p class="doc-p">每条缺陷需包含：<strong>模块与单号、前置账号/日期条件、清晰复现步骤、实际 vs 预期结果、可追溯截图证据</strong>。表述不限字面一致，语义完整即给分。</p>
+        <p class="doc-p">每条缺陷需包含：<strong>模块与单号、前置账号/日期、复现步骤、实际与预期、可追溯截图</strong>。</p>
         <table class="doc-table">
           <thead>
-            <tr><th style="width:15%">对照编号</th><th style="width:17%">模块/单号</th><th style="width:45%">标准缺陷描述与关键核验点</th><th style="width:23%">必需证据</th></tr>
+            <tr><th style="width:15%">对照编号</th><th style="width:18%">模块/单号</th><th style="width:45%">标准缺陷描述与关键核验点</th><th style="width:22%">必需证据</th></tr>
           </thead>
           <tbody>
             <tr>
               <td class="mono"><strong>v03-B01</strong></td>
               <td>采购退货<br><span class="mono">FX-RETURN-FEE</span></td>
               <td>退货单含其他费用 5.00，待退金额应为 105.00，当前版本漏计 <code>other_money</code> 仅展示 100.00。</td>
-              <td class="mono">列表页/详情页截图</td>
+              <td class="mono">列表页/详情截图</td>
             </tr>
             <tr class="doc-cell-ok">
               <td class="mono"><strong>v03-B04</strong></td>
-              <td>多账号权限<br><span class="mono">purchase01 / fin01</span></td>
+              <td>多账号权限<br><span class="mono">purchase01/fin01</span></td>
               <td>
-                <span class="ref-tag">得分点 +1.0 分 · 规范记录示例</span>
-                <div>步骤：① 同一浏览器先登 <code>purchase01</code>；② 新标签页退出并改登 <code>fin01</code>；③ 刷新原标签页后顶栏仍显示“采购专员甲”，但菜单已切换为财务部。预期：会话变更后顶栏用户名与权限同步刷新。</div>
+                <span class="ref-tag">得分点 +1.0 分 · 规范记录</span>
+                <div>步骤：① 同一浏览器先登 <code>purchase01</code>；② 新标签页改登 <code>fin01</code>；③ 刷新原标签页后顶栏仍显示“采购专员甲”，但菜单变为财务部。</div>
               </td>
               <td class="mono">顶栏身份错位截图</td>
             </tr>
@@ -232,7 +230,7 @@
             <tr>
               <td class="mono"><strong>v03-B03</strong></td>
               <td>销售协作<br><span class="mono">TR-SALES-COOP</span></td>
-              <td>双专员并发编辑同一草稿订单缺少版本乐观锁校验，后提交直接覆盖前序审核态（已入自动核验额外规则）。</td>
+              <td>双专员并发编辑草稿订单缺少版本锁校验，后提交直接覆盖前序审核态（自动核验额外分 +1）。</td>
               <td class="mono">双窗口对比截图</td>
             </tr>
             <tr>
@@ -245,14 +243,14 @@
               <td class="mono"><strong>v03-B06</strong></td>
               <td>进销存报表<br><span class="mono">FX-PRICE</span></td>
               <td>2026-11-01 至 2026-11-30 汇总区本期总结存 3.00，总结存金额应为 23.40。</td>
-              <td class="mono">报表底部汇总截图</td>
+              <td class="mono">报表底部汇总图</td>
             </tr>
             <tr class="doc-cell-ok">
               <td class="mono"><strong>v03-B07</strong></td>
               <td>采购入库<br><span class="mono">TR-PUR-IN</span></td>
               <td>
                 <span class="ref-tag">得分点 +0.5 分 · 必填字段</span>
-                <div>明确标出单号 <code>TR-PUR-IN</code>、单据日期 <code>2026-11-25</code>、严重度「严重」，记录反审核前后库存由 26 保持 26（预期回滚至 18）的完整证据。</div>
+                <div>标明单号 <code>TR-PUR-IN</code>、基准日 <code>2026-11-25</code>、严重度「严重」，附反审核前后库存未回滚对比截图。</div>
               </td>
               <td class="mono">反审核前后对比图</td>
             </tr>
@@ -289,7 +287,7 @@
     { n: 10, code: `        low = self.wait.until(EC.visibility_of_element_located(self.row(<span class="tok-str">"FX-WARN-LOW"</span>)))` },
     { n: 11, code: `        self.evidence(<span class="tok-str">"A7-03"</span>)` },
     { n: 12, cls: "is-err", code: `        self.assertEqual(self.cell(low, <span class="tok-str">"建议入库量"</span>), <span class="tok-str">"1"</span>)  <span class="tok-cm"># 仅校验了 LOW</span>`,
-      annot: { type: "deduct", pts: "-1.0 分", text: "<strong>缺失边界排除断言：</strong>未覆盖 <code>FX-WARN-EQ</code>（库存恰等于安全下限 <code>10 == 10</code>）与 <code>FX-WARN-HIGH</code> 不得入预警列表的负向断言。" }
+      annot: { type: "deduct", pts: "-1.0 分", text: "<strong>缺失边界排除断言：</strong>未覆盖 <code>FX-WARN-EQ</code>（库存恰等于安全下限 <code>10 == 10</code>）与 <code>FX-WARN-HIGH</code> 不得入预警列表的断言。" }
     },
     { n: 13, code: `` },
     { n: 14, code: `    <span class="tok-kw">def</span> <span class="tok-fn">refund</span>(self, bill, expected, evidence):` },
@@ -372,24 +370,23 @@
     { n: 10, code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>));` },
     { n: 11, code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">100001</span>, <span class="tok-num">0</span>));` },
     { n: 12, cls: "is-err", code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">1</span>, <span class="tok-num">-1</span>));`,
-      annot: { type: "deduct", pts: "-0.5 分", text: "<strong>非法优惠上限漏测：</strong>未补充“优惠金额大于商品总价（<code>amount(1, 1, 2)</code>）”的越界异常断言，6 组异常边界仅覆盖 5 组。" }
+      annot: { type: "deduct", pts: "-0.5 分", text: "<strong>非法优惠上限漏测：</strong>未补充“优惠金额大于商品总价（<code>amount(1, 1, 2)</code>）”的异常断言，6 组边界仅覆盖 5 组。" }
     },
     { n: 13, code: `    }` },
     { n: 14, code: `` },
-    { n: 15, code: `    <span class="tok-cm">// 满 50000 享 95 折并扣除优惠券，验证临界值与四舍五入</span>` },
-    { n: 16, code: `    @Test` },
-    { n: 17, code: `    <span class="tok-kw">public void</span> <span class="tok-fn">checksThresholdAndRounding</span>() {` },
-    { n: 18, code: `        assertEquals(<span class="tok-num">49998</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">49999</span>, <span class="tok-num">1</span>));` },
-    { n: 19, code: `        assertEquals(<span class="tok-num">47500</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">50000</span>, <span class="tok-num">0</span>));` },
-    { n: 20, code: `        assertEquals(<span class="tok-num">47508</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">50010</span>, <span class="tok-num">1</span>));` },
-    { n: 21, code: `    }` },
-    { n: 22, code: `` },
-    { n: 23, code: `    @Test` },
-    { n: 24, code: `    <span class="tok-kw">public void</span> <span class="tok-fn">floorsAtZeroAndAcceptsLimits</span>() {` },
-    { n: 25, code: `        assertEquals(<span class="tok-num">0</span>, SettlementRule.amount(<span class="tok-num">100</span>, <span class="tok-num">100000</span>, <span class="tok-num">10000000</span>));` },
-    { n: 26, code: `        assertEquals(<span class="tok-num">1</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">1</span>, <span class="tok-num">0</span>));` },
-    { n: 27, code: `    }` },
-    { n: 28, code: `}` }
+    { n: 15, code: `    @Test` },
+    { n: 16, code: `    <span class="tok-kw">public void</span> <span class="tok-fn">checksThresholdAndRounding</span>() {` },
+    { n: 17, code: `        assertEquals(<span class="tok-num">49998</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">49999</span>, <span class="tok-num">1</span>));` },
+    { n: 18, code: `        assertEquals(<span class="tok-num">47500</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">50000</span>, <span class="tok-num">0</span>));` },
+    { n: 19, code: `        assertEquals(<span class="tok-num">47508</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">50010</span>, <span class="tok-num">1</span>));` },
+    { n: 20, code: `    }` },
+    { n: 21, code: `` },
+    { n: 22, code: `    @Test` },
+    { n: 23, code: `    <span class="tok-kw">public void</span> <span class="tok-fn">floorsAtZeroAndAcceptsLimits</span>() {` },
+    { n: 24, code: `        assertEquals(<span class="tok-num">0</span>, SettlementRule.amount(<span class="tok-num">100</span>, <span class="tok-num">100000</span>, <span class="tok-num">10000000</span>));` },
+    { n: 25, code: `        assertEquals(<span class="tok-num">1</span>, SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">1</span>, <span class="tok-num">0</span>));` },
+    { n: 26, code: `    }` },
+    { n: 27, code: `}` }
   ];
 
   const JAVA_REF = [
@@ -407,7 +404,7 @@
     { n: 12, code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">100001</span>, <span class="tok-num">0</span>));` },
     { n: 13, code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">1</span>, <span class="tok-num">-1</span>));` },
     { n: 14, cls: "is-ok", code: `        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -> SettlementRule.amount(<span class="tok-num">1</span>, <span class="tok-num">1</span>, <span class="tok-num">2</span>));`,
-      annot: { type: "ref", pts: "得分点 +0.5 分", text: "补齐优惠金额大于总价的异常边界校验，6 组非法参数全部触发 <code>IllegalArgumentException</code>。" }
+      annot: { type: "ref", pts: "得分点 +0.5 分", text: "补齐优惠金额大于总价的异常边界校验，6 组非法参数全部触发异常。" }
     },
     { n: 15, code: `    }` },
     { n: 16, code: `` },
@@ -429,8 +426,8 @@
   const FILES = {
     plan: {
       mode: "doc",
-      modeLabel: "Word 文档双栏独立滚动对照",
-      deductBadge: "发现 1 处扣分 · -1.0 分",
+      modeLabel: "Word 文档左右对照",
+      deductBadge: "扣分标注 · -1.0 分",
       sTitle: "08-A2-测试计划.doc（选手答卷）",
       rTitle: "ERP v03 参考答案 · A2 测试计划",
       renderStudent: buildDocPlanStudent,
@@ -438,8 +435,8 @@
     },
     bug: {
       mode: "doc",
-      modeLabel: "表格文档双栏独立滚动对照",
-      deductBadge: "发现 2 处扣分 · -1.5 分",
+      modeLabel: "表格文档左右对照",
+      deductBadge: "扣分标注 · -1.5 分",
       sTitle: "08-A4-Bug清单.xls（选手答卷）",
       rTitle: "ERP v03 参考答案 · A4 重点缺陷清单",
       renderStudent: buildDocBugStudent,
@@ -447,8 +444,8 @@
     },
     py: {
       mode: "code",
-      modeLabel: "Python 代码编辑器双栏对照",
-      deductBadge: "发现 1 处代码扣分 · -1.0 分",
+      modeLabel: "Python 代码左右对照",
+      deductBadge: "代码扣分 · -1.0 分",
       sTitle: "scripts/A7_页面查询.py（选手源码）",
       rTitle: "ERP v03 参考答案 · A7_页面查询.py",
       renderStudent: () => renderCodeLines(PY_STUDENT),
@@ -456,8 +453,8 @@
     },
     java: {
       mode: "code",
-      modeLabel: "Java 代码编辑器双栏对照",
-      deductBadge: "发现 1 处代码扣分 · -0.5 分",
+      modeLabel: "Java 代码左右对照",
+      deductBadge: "代码扣分 · -0.5 分",
       sTitle: "unit/SettlementRuleTest.java（选手源码）",
       rTitle: "ERP v03 参考答案 · SettlementRuleTest.java",
       renderStudent: () => renderCodeLines(JAVA_STUDENT),
@@ -477,8 +474,8 @@
   function applyTheme(theme, persist) {
     const isDark = theme === "dark";
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-    const label = document.getElementById("theme-toggle-label");
-    if (label) label.textContent = isDark ? "切换浅色" : "切换深色";
+    const btn = document.getElementById("btn-theme-toggle");
+    if (btn) btn.title = isDark ? "切换浅色模式" : "切换深色模式";
     if (persist) {
       try { localStorage.setItem("sttp_theme_a", isDark ? "dark" : "light"); } catch (e) {}
     }
@@ -529,7 +526,7 @@
       badge.className = "badge badge-warn";
       badge.textContent = "9/11 项通过 · 待配置";
       note.className = "readiness-note is-blocked";
-      note.textContent = "尚有 2 项未通过（JMeter 5.6.3 路径未校验、性能机 127.0.20.1:13000 待复位），请先点击「配置环境」完成后再开考。";
+      note.textContent = "尚有 2 项未通过（JMeter 路径未校验、性能测试机 127.0.20.1:13000 待复位），请先点击「配置环境」完成后再开考。";
       if (jmeterStatus) { jmeterStatus.className = "badge badge-danger"; jmeterStatus.textContent = "待检测"; }
       if (perfStatus) { perfStatus.className = "badge badge-danger"; perfStatus.textContent = "待复位"; }
     }
@@ -545,9 +542,10 @@
       const isActive = r.id === activeRoundId;
       return `
         <button class="history-row ${isActive ? "is-active" : ""}" type="button" data-round-id="${r.id}">
-          <span class="history-left">
-            <strong>${r.num} · ${r.ver}${r.current ? "（当前）" : ""}</strong>
-            <span>${r.date}</span>
+          <span class="history-meta">
+            <strong>${r.num}</strong>
+            <span class="mono">${r.ver}</span>
+            <span class="h-date">${r.date}</span>
           </span>
           <span class="history-right">
             <span class="history-score">${sc} 分</span>
@@ -565,47 +563,29 @@
           const sc = found.current ? r10Score : found.score;
           const t = getTier(sc);
           const summary = document.getElementById("review-round-summary");
-          if (summary) summary.textContent = `${found.num} · ${found.ver} · ${found.date} · 总分 ${sc} 分（${t.name}）· ${found.note}`;
-          showToast(`已切换至 ${found.num}（${found.ver} · ${sc} 分）`);
+          if (summary) summary.textContent = `${found.num} · ERP ${found.ver} · ${found.date} · ${sc} 分（${t.name}）· ${found.note}`;
+          showToast(`已切换至 ${found.num}（ERP ${found.ver}）`);
         }
       });
     });
   }
 
   function renderScores() {
-    const realExtra = extraConfirmed ? 4 : 3;
-    const realTotal = 86 + realExtra;
-    const shownTotal = previewScore !== null ? previewScore : realTotal;
-    const tier = getTier(shownTotal);
-    const realTier = getTier(realTotal);
+    const extra = extraConfirmed ? 4 : 3;
+    const total = 86 + extra;
+    const tier = getTier(total);
 
-    document.querySelectorAll("[data-extra-score]").forEach((el) => { el.textContent = String(realExtra); });
-    document.querySelectorAll("[data-total-score]").forEach((el) => { el.textContent = String(shownTotal); });
-    document.querySelectorAll("[data-real-total]").forEach((el) => { el.textContent = String(realTotal); });
-
-    const stamp = document.getElementById("score-grade-stamp");
-    if (stamp) {
-      stamp.textContent = tier.name;
-      stamp.className = "grade-stamp " + tier.cls;
-    }
-    const quip = document.getElementById("score-tier-quip");
-    if (quip) {
-      const prefix = previewScore !== null ? `【档位试看 ${shownTotal} 分】` : "";
-      quip.textContent = `${prefix}${tier.name}：${tier.desc}`;
-    }
-
-    document.querySelectorAll("[data-real-grade]").forEach((el) => { el.textContent = realTier.name; });
-
-    document.querySelectorAll("[data-tier-row]").forEach((row) => {
-      const hit = row.dataset.tierRow === tier.key;
-      row.classList.toggle("is-current", hit);
-      row.classList.toggle("is-top", hit && (tier.key === "master" || tier.key === "boss"));
+    document.querySelectorAll("[data-extra-score]").forEach((el) => { el.textContent = String(extra); });
+    document.querySelectorAll("[data-total-score]").forEach((el) => { el.textContent = String(total); });
+    document.querySelectorAll("[data-grade-label]").forEach((el) => {
+      el.textContent = tier.name;
+      el.classList.toggle("is-excellent", extraConfirmed);
     });
 
-    document.querySelectorAll("[data-preview-score]").forEach((btn) => {
-      const val = btn.dataset.previewScore;
-      const isAct = (val === "real" && previewScore === null) || (val !== "real" && Number(val) === previewScore);
-      btn.classList.toggle("is-active", isAct);
+    document.querySelectorAll("[data-tier]").forEach((cell) => {
+      const hit = cell.dataset.tier === tier.key;
+      cell.classList.toggle("is-current", hit);
+      cell.classList.toggle("is-excellent", hit && extraConfirmed);
     });
 
     document.querySelectorAll("[data-ex4-card]").forEach((card) => {
@@ -634,18 +614,13 @@
       btn.classList.toggle("is-selected", btn.dataset.fileKey === activeFileKey);
     });
 
-    const modeBadge = document.getElementById("compare-mode-badge");
-    const deductBadge = document.getElementById("compare-deduct-badge");
-    const sTitle = document.getElementById("pane-student-title");
-    const rTitle = document.getElementById("pane-ref-title");
+    document.getElementById("compare-mode-badge").textContent = f.modeLabel;
+    document.getElementById("compare-deduct-badge").textContent = f.deductBadge;
+    document.getElementById("pane-student-title").textContent = f.sTitle;
+    document.getElementById("pane-ref-title").textContent = f.rTitle;
+
     const sScroll = document.getElementById("pane-student-scroll");
     const rScroll = document.getElementById("pane-ref-scroll");
-
-    if (modeBadge) modeBadge.textContent = f.modeLabel;
-    if (deductBadge) deductBadge.textContent = f.deductBadge;
-    if (sTitle) sTitle.textContent = f.sTitle;
-    if (rTitle) rTitle.textContent = f.rTitle;
-
     const isCode = f.mode === "code";
     sScroll.classList.toggle("is-code", isCode);
     rScroll.classList.toggle("is-code", isCode);
@@ -671,39 +646,33 @@
   function parseHash() {
     const raw = window.location.hash.replace(/^#/, "");
     const parts = raw.split("&");
-    const result = { view: parts[0] || "setup" };
+    const out = { view: parts[0] || "setup" };
     parts.slice(1).forEach((kv) => {
       const [k, v] = kv.split("=");
-      if (k) result[k] = v || "1";
+      if (k) out[k] = v || "1";
     });
-    return result;
+    return out;
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     const h = parseHash();
-    let savedTheme = "light";
-    try { savedTheme = localStorage.getItem("sttp_theme_a") || "light"; } catch (e) {}
-    if (h.theme === "dark" || h.theme === "light") savedTheme = h.theme;
-    applyTheme(savedTheme, false);
+    let theme = "light";
+    try { theme = localStorage.getItem("sttp_theme_a") || "light"; } catch (e) {}
+    if (h.theme === "dark" || h.theme === "light") theme = h.theme;
+    applyTheme(theme, false);
 
     switchView(h.view);
     if (h.file && FILES[h.file]) activeFileKey = h.file;
-    if (h.preview && !Number.isNaN(Number(h.preview))) previewScore = Number(h.preview);
 
     renderEnvState();
     renderScores();
     renderFileComparison(activeFileKey);
     renderClock();
 
-    if (h.modal === "1") {
-      const modal = document.getElementById("submit-modal");
-      if (modal) modal.classList.add("is-open");
-    }
-
     document.getElementById("btn-theme-toggle").addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       applyTheme(next, true);
-      showToast(next === "dark" ? "已切换至深色模式" : "已切换至浅色模式");
+      showToast(next === "dark" ? "已切换深色模式" : "已切换浅色模式");
     });
 
     document.querySelectorAll("[data-nav-view]").forEach((btn) => {
@@ -723,7 +692,7 @@
     document.getElementById("btn-config-env").addEventListener("click", () => {
       envReady = true;
       renderEnvState();
-      showToast("已完成环境检测与双机（127.0.10.1 / 127.0.20.1）ERP v03 复位");
+      showToast("已完成环境检测与 ERP v03 双机复位");
     });
 
     document.getElementById("btn-start-exam").addEventListener("click", () => {
@@ -758,28 +727,17 @@
     });
     document.getElementById("btn-confirm-submit").addEventListener("click", () => {
       modal.classList.remove("is-open");
-      previewScore = null;
       switchView("score");
       history.replaceState(null, "", "#score");
-      renderScores();
       showToast("答卷已按第 10 轮（ERP v03）归档并完成自动判分");
-    });
-
-    document.querySelectorAll("[data-preview-score]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.previewScore;
-        previewScore = v === "real" ? null : Number(v);
-        renderScores();
-      });
     });
 
     document.querySelectorAll("[data-ex4-toggle]").forEach((btn) => {
       btn.addEventListener("click", () => {
         extraConfirmed = !extraConfirmed;
-        previewScore = null;
         renderScores();
         showToast(extraConfirmed
-          ? "复盘核验已确认：额外分 +1，总分跃升 90 分（测试界扫地僧）"
+          ? "复盘核验已确认：额外分 +1，总分升至 90 分（测试界扫地僧）"
           : "已恢复为待核验状态（89 分 · 考场乱杀选手）");
       });
     });
@@ -788,25 +746,16 @@
       btn.addEventListener("click", () => renderFileComparison(btn.dataset.fileKey));
     });
 
-    const jumpBtn = document.getElementById("btn-jump-deduct");
-    if (jumpBtn) {
-      jumpBtn.addEventListener("click", () => {
-        const sPane = document.getElementById("pane-student-scroll");
-        const target = sPane && sPane.querySelector(".doc-deduct-block, .doc-cell-err, .code-annot.is-deduct");
-        if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
-    }
-
     document.getElementById("btn-rerun-tests").addEventListener("click", () => {
       const ts = new Date().toTimeString().slice(0, 8);
       document.getElementById("rerun-console").innerHTML = [
         `<div class="dim-line">[${ts}] &gt; py -3.13 scripts\\A7_页面查询.py --base http://127.0.10.1:13000</div>`,
         `<div class="ok-line">test_01_refund_with_fee (FX-RETURN-FEE=105.00) ... ok</div>`,
         `<div class="ok-line">test_02_refund_without_fee (FX-RETURN-ZERO=100.00) ... ok</div>`,
-        `<div class="ok-line">test_03_stock_threshold (FX-WARN-LOW=1; 缺 EQ/HIGH 断言扣 1.0 分) ... partial</div>`,
+        `<div class="ok-line">test_03_stock_threshold (FX-WARN-LOW=1; 缺 EQ/HIGH 断言 -1.0 分) ... partial</div>`,
         `<div class="ok-line">test_04_stock_value (FX-PRICE=23.40) ... ok  [Ran 4 tests in 17.6s]</div>`,
         `<div class="dim-line">[${ts}] &gt; java -cp junit-4.13.2.jar;unit org.junit.runner.JUnitCore SettlementRuleTest</div>`,
-        `<div class="ok-line">OK (3 tests, 缺 1 组越界断言扣 0.5 分) · 重跑结果与评分明细一致</div>`
+        `<div class="ok-line">OK (3 tests; 缺 1 组越界断言 -0.5 分) · 已重新核验完毕</div>`
       ].join("");
       showToast("已完成 A7 与 A11 程序重跑核验");
     });

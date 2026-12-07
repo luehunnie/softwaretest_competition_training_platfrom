@@ -18,7 +18,7 @@ PERFORMANCE_NOTICE = "性能测试机仅用于性能测试，请勿在性能测�
 RESET_INSTRUCTIONS = [
     "暂停故障实例上的测试，打开该实例的重置地址。",
     "选择本轮 ERP 版本，输入部署目录 .训练密钥.env 中的 ERP_RESET_KEY，勾选确认并恢复。",
-    "恢复完成后打开该实例的访问地址，重新登录 ERP。",
+    "恢复完成后打开清单中的恢复后访问地址，重新登录 ERP。",
 ]
 ACCOUNTS = (
     ("trainingadmin", "系统管理员", "系统管理"),
@@ -44,7 +44,7 @@ def _instance_details(instance):
         "name": ERP_NAMES[instance.target], "purpose": purpose[instance.target],
         "ip": instance.host, "port": instance.port, "access_url": instance.access_url,
         "reset_ip": instance.reset_host or instance.host, "reset_port": instance.reset_port,
-        "reset_url": instance.reset_url,
+        "reset_url": instance.reset_url, "recovery_url": instance.access_url,
     }
 
 

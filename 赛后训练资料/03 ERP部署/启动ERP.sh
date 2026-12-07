@@ -18,11 +18,11 @@ build_image() {
 }
 
 start_instance() {
-    local name=$1 web_port=$2 reset_port=$3 performance=$4
-    ERP_WEB_PORT="$web_port" ERP_RESET_PORT="$reset_port" ERP_TRAINING_PERFORMANCE="$performance" \
+    local name=$1 bind=$2 web_port=$3 reset_port=$4 performance=$5
+    ERP_BIND="$bind" ERP_WEB_PORT="$web_port" ERP_RESET_PORT="$reset_port" ERP_TRAINING_PERFORMANCE="$performance" \
         ERP_TRAINING_VERSION="${ERP_TRAINING_VERSION:-v01}" \
         docker compose --env-file "$config" -p "erp-training-$name" up -d --no-build
-    printf 'ERP HTTP 端口 %s，管理员本机重置 http://127.0.0.1:%s/\n' "$web_port" "$reset_port"
+    printf 'ERP http://%s:%s/，管理员重置 http://%s:%s/\n' "$bind" "$web_port" "${ERP_RESET_BIND:-$bind}" "$reset_port"
 }
 
 mode=${1:-双实例}
@@ -36,11 +36,15 @@ case "$mode" in
 esac
 
 case "$mode" in
-    功能|function) start_instance function "${ERP_WEB_PORT:-13000}" "${ERP_RESET_PORT:-8080}" false ;;
-    性能|performance) start_instance performance "${ERP_WEB_PORT:-13001}" "${ERP_RESET_PORT:-8081}" true ;;
+    功能|function)
+        start_instance function "${ERP_BIND:-${ERP_FUNCTION_BIND:-127.0.10.1}}" "${ERP_WEB_PORT:-13000}" "${ERP_RESET_PORT:-8080}" false
+        ;;
+    性能|performance)
+        start_instance performance "${ERP_BIND:-${ERP_PERFORMANCE_BIND:-127.0.20.1}}" "${ERP_WEB_PORT:-13000}" "${ERP_RESET_PORT:-8080}" true
+        ;;
     双实例|both)
-        start_instance function 13000 8080 false
-        start_instance performance 13001 8081 true
+        ERP_RESET_BIND= start_instance function 127.0.10.1 13000 8080 false
+        ERP_RESET_BIND= start_instance performance 127.0.20.1 13000 8080 true
         ;;
 esac
 printf '重置密钥位于 %s 的 ERP_RESET_KEY。\n' "$config"

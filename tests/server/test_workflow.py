@@ -131,6 +131,27 @@ def section(grade, code):
     return next(item for item in grade["sections"] if item["code"] == code)
 
 
+def test_environment_manifest_uses_distinct_default_hosts(tmp_path, monkeypatch):
+    for role in ("FUNCTION", "PERFORMANCE"):
+        for setting in ("HOST", "BIND", "WEB_PORT", "RESET_HOST", "RESET_PORT"):
+            monkeypatch.delenv(f"ERP_{role}_{setting}", raising=False)
+
+    with serving(PlatformServer(Config(data_dir=tmp_path, port=0))) as server:
+        manifest = request(server, "/api/session/current")["environment_manifest"]
+        for role, ip, purpose in (
+            ("function", "127.0.10.1", "功能测试、自动化测试和接口测试"),
+            ("performance", "127.0.20.1", "性能测试"),
+        ):
+            instance = manifest["instances"][role]
+            assert (instance["ip"], instance["port"], instance["purpose"]) == (ip, 13000, purpose)
+            assert instance["access_url"] == instance["recovery_url"] == f"http://{ip}:13000/"
+            assert (instance["reset_ip"], instance["reset_port"], instance["reset_url"]) == (ip, 8080, f"http://{ip}:8080/")
+        assert any("ERP_RESET_KEY" in step for step in manifest["reset_instructions"])
+
+    monkeypatch.setenv("ERP_PERFORMANCE_BIND", "192.168.1.20")
+    assert Config(data_dir=tmp_path).instances[1].access_url == "http://192.168.1.20:13000/"
+
+
 def test_reconfigure_restores_both_erp_instances_and_workspace(training):
     launch, function, performance = training
     with launch() as server:
@@ -261,7 +282,9 @@ def test_confirmation_archive_reference_and_rerun(training, monkeypatch):
         source = "from pathlib import Path\nPath('运行记录.txt').write_text('done')\nprint('verified')\n"
         (work / exercise).write_text(source, encoding="utf-8")
         (project / "等待.py").write_text("import time\ntime.sleep(20)\n", encoding="utf-8")
-        shutil.copyfile(ORIGINAL / "A1-项目需求书.docx", project / "需求.docx")
+        report, cases = "07-A7-自动化测试报告.docx", "07-A3-测试用例.xls"
+        shutil.copyfile(ORIGINAL / "A1-项目需求书.docx", project / report)
+        shutil.copyfile(ORIGINAL / "提交模板/XX-A3-测试用例.xls", project / cases)
         image = MATERIALS / "04 标准答案/工具答案/实测证据/A7-01.png"
         shutil.copyfile(image, project / "运行截图.png")
         started = request(server, "/api/session/start", {})
@@ -286,12 +309,47 @@ def test_confirmation_archive_reference_and_rerun(training, monkeypatch):
         ref_query = urlencode({"path": "reference_summary.md"})
         reference = request(server, f"{round_url}/reference-file?{ref_query}")
         assert reference["text"] == (answers / "reference_summary.md").read_text(encoding="utf-8")
+        assert reference["view_kind"] == "document"
+        assert reference["blocks"][0] == {"type": "heading", "index": 1, "text": f"{version} {first['prepared_version']['version_name']}参考答案"}
+        assert "annotations" not in reference
         original = request(server, f"{round_url}/submission-file?" + urlencode({"path": exercise}))
         assert original["path"] == exercise and original["text"] == source
-        document = request(server, f"{round_url}/submission-file?" + urlencode({"path": "测试项目/源文件/需求.docx"}))
+        assert original["view_kind"] == "code"
+        assert original["lines"][2] == {"line": 3, "text": "print('verified')"}
+        assert [item["criterion_id"] for item in original["annotations"]] == ["A7-script"]
+        assert "断言" in original["annotations"][0]["location_hint"]
+        report_path = f"测试项目/源文件/{report}"
+        document = request(server, f"{round_url}/submission-file?" + urlencode({"path": report_path}))
         assert "需求" in document["text"]
+        assert document["view_kind"] == "document"
+        assert {item["type"] for item in document["blocks"]} == {"heading", "paragraph", "table"}
+        terms = next(item for item in document["annotations"] if item["criterion_id"] == "A7-terms")
+        assert "A7-01" in terms["reason"] and "显式等待" in terms["reference_hint"]
+        cases_path = f"测试项目/源文件/{cases}"
+        spreadsheet = request(server, f"{round_url}/submission-file?" + urlencode({"path": cases_path}))
+        assert spreadsheet["view_kind"] == "spreadsheet"
+        assert spreadsheet["blocks"][0]["type"] == "table" and spreadsheet["blocks"][0]["rows"]
+        assert any(item["criterion_id"] == "A3-coverage" for item in spreadsheet["annotations"])
+
+        comparison = request(server, f"{round_url}/compare?" + urlencode({"submission_path": exercise}))
+        code_reference = request(server, f"{round_url}/reference-file?" + urlencode({"path": "A7_页面查询.py"}))
+        assert comparison == {
+            "submission": original, "reference": code_reference, "section_summary": section(detail["grade"], "A7"),
+        }
+        assert code_reference["view_kind"] == "code" and code_reference["lines"][0]["line"] == 1
+        cases_comparison = request(server, f"{round_url}/compare?" + urlencode({"submission_path": cases_path}))
+        assert cases_comparison["reference"]["path"] == "reference_cases.json"
+        assert cases_comparison["section_summary"]["code"] == "A3"
+        report_comparison = request(server, f"{round_url}/compare?" + urlencode({
+            "submission_path": report_path, "reference_path": "reference_summary.md",
+        }))
+        assert report_comparison["submission"] == document
+        assert report_comparison["reference"] == reference
+        assert report_comparison["section_summary"]["title"] == "A7 自动化测试报告"
+        image_path = "测试项目/源文件/运行截图.png"
+        assert request(server, f"{round_url}/submission-file?" + urlencode({"path": image_path}))["view_kind"] == "image"
         assert request(server, f"{round_url}/submission-file?" + urlencode({
-            "path": "测试项目/源文件/运行截图.png", "raw": "1",
+            "path": image_path, "raw": "1",
         })) == image.read_bytes()
         request(server, f"{round_url}/reference-file?path=%2e%2e%2frubric.json", status=400)
         request(server, f"{round_url}/submission-file?path=..%5C..%5Cplatform.sqlite3", status=400)
@@ -387,22 +445,22 @@ def test_extra_defect_review_updates_89_90_100_and_101_tiers(training, tmp_path)
         for defect in first["grade"]["extra_defects"][:3]:
             grade = request(server, f"{url}/extra-defects/{defect['id']}/verify", {"verified": True})
         assert (grade["base_score"], grade["extra_score"], grade["total_score"], grade["grade_tier"]) == (
-            86, 3, 89, "良好",
+            86, 3, 89, "考场乱杀选手",
         )
         fourth = first["grade"]["extra_defects"][3]["id"]
         updated = request(server, f"{url}/extra-defects/{fourth}/verify", {"verified": True, "note": "独立复现"})
-        assert (updated["extra_score"], updated["total_score"], updated["grade_tier"]) == (4, 90, "优秀")
+        assert (updated["extra_score"], updated["total_score"], updated["grade_tier"]) == (4, 90, "测试界扫地僧")
         assert updated["extra_defects"][3]["verification_source"] == "review"
         assert updated["extra_defects"][3]["verification_note"] == "独立复现"
         second = submit_score(server, "覆盖测试范围。报告已复核。")
-        assert (second["grade"]["total_score"], second["grade"]["grade_tier"]) == (100, "优秀")
+        assert (second["grade"]["total_score"], second["grade"]["grade_tier"]) == (100, "测试界扫地僧")
         defect_id = second["grade"]["extra_defects"][0]["id"]
         grade = request(server, f"/api/rounds/{second['round_id']}/extra-defects/{defect_id}/verify", {"verified": True})
-        assert (grade["total_score"], grade["grade_tier"]) == (101, "超满分")
+        assert (grade["total_score"], grade["grade_tier"]) == (101, "超满分大魔王")
     with launch(project_dir=root) as server:
         assert request(server, url)["grade"] == updated
         history = request(server, "/api/rounds")["rounds"]
-        assert [(item["total_score"], item["grade_tier"]) for item in history] == [(101, "超满分"), (90, "优秀")]
+        assert [(item["total_score"], item["grade_tier"]) for item in history] == [(101, "超满分大魔王"), (90, "测试界扫地僧")]
 
 
 def test_junit_replays_saved_sources(training):

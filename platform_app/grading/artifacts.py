@@ -13,6 +13,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from .parsers import read_text
 
+SCRIPT_EXTENSIONS = {
+    "python_selenium": ".py", "java_junit": ".java", "jmeter": ".jmx", "loadrunner": ".c", "postman": ".json",
+}
 SELENIUM_TASKS = {
     "A7-01": (("FX-RETURN-FEE",), (105,)),
     "A7-02": (("FX-RETURN-ZERO",), (100,)),

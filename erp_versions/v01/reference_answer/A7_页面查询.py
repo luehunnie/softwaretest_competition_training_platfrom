@@ -88,7 +88,7 @@ class ErpGuiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base", default="http://127.0.0.1:13000")
+    parser.add_argument("--base", default="http://127.0.10.1:13000")
     parser.add_argument("--driver", help="离线练习时填写 ChromeDriver 路径")
     parser.add_argument("--evidence", type=Path, default=Path("证据"))
     args = parser.parse_args()

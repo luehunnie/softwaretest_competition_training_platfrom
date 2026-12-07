@@ -103,13 +103,7 @@ def rubric():
     ]
     return {
         "schema_version": 1, "version_id": "v01", "version_name": "基础训练", "base_max_score": 100, "extra_bug_point": 1,
-        "grade_tiers": [
-            {"max_exclusive": 60, "label": "待加强"},
-            {"min_inclusive": 60, "max_exclusive": 80, "label": "达标"},
-            {"min_inclusive": 80, "max_exclusive": 90, "label": "良好"},
-            {"min_inclusive": 90, "max_inclusive": 100, "label": "优秀"},
-            {"min_exclusive": 100, "label": "超满分"},
-        ],
+        "grade_tiers": json.loads((MATERIALS.parent / "erp_versions/v01/rubric.json").read_text(encoding="utf-8"))["grade_tiers"],
         "expected_defects": [{
             "id": "BUG-01", "module": "采购退货", "category": "business", "severity": "高", "priority": "key",
             "title": "待退金额反向扣除其它费用", "sample_code": "FX-RETURN-FEE", "summary": "待退少算",
@@ -194,7 +188,24 @@ def test_missing_a13_zeros_all_criteria_even_with_artifacts(answer, rubric):
     assert result["missing_deliverables"] == ["A13"]
     assert section["missing"] and section["score"] == 0
     assert all(item["score"] == 0 for item in section["criteria"])
+    annotations = [item for item in result["deduction_annotations"] if item["section_code"] == "A13"]
+    assert sum(item["deducted_points"] for item in annotations) == 10
+    assert all("缺交「接口测试报告」" in item["reason"] for item in annotations)
     assert _section(result, "A7")["score"] == 15
+
+
+def test_deductions_describe_actual_missing_concepts(answer, rubric):
+    path = "reports/07-A2-测试计划.md"
+    (answer / path).write_text("测试范围覆盖采购。", encoding="utf-8")
+    result = grade_submission(answer, rubric)
+    note = next(item for item in result["deduction_annotations"] if item["section_code"] == "A2")
+    assert (note["criterion_id"], note["section_title"], note["deliverable_paths"]) == (
+        "A2-content", "测试计划", [path],
+    )
+    assert (note["score"], note["max_score"], note["deducted_points"]) == (0, 5, 5)
+    assert all(word in note["reason"] for word in ("边界值", "人员分工", "风险"))
+    assert "段落" in note["location_hint"] and "测试范围" in note["reference_hint"]
+    assert sum(item["deducted_points"] for item in result["deduction_annotations"]) == 100 - result["base_score"]
 
 
 def test_equivalent_reports_have_identical_scores(tmp_path, rubric):
@@ -225,6 +236,9 @@ def test_grade_all_criterion_kinds_and_resolve_real_files(answer, rubric):
         section = _section(result, code)
         assert section["score"] == section["max_score"]
     assert result["base_score"] == 100
+    assert result["grade_tier_tagline"] == "满分边缘游走，妥妥天花板"
+    assert result["grade_tiers"] == rubric["grade_tiers"]
+    assert result["deduction_annotations"] == []
     professionalism = {criterion["kind"]: criterion for criterion in _section(result, "PROF")["criteria"]}
     assert professionalism["professionalism_naming"]["score"] == 1
     assert professionalism["professionalism_template"]["score"] > 0
@@ -249,10 +263,14 @@ def test_extra_defects_review_and_grade_tier_acceptance(answer, rubric):
     result["base_score"] = 86
     for defect in result["extra_defects"][:3]:
         result = apply_extra_defect_verification(result, defect["id"], True)
-    assert (result["base_score"], result["extra_score"], result["total_score"], result["grade_tier"]) == (86, 3, 89, "良好")
+    assert (result["base_score"], result["extra_score"], result["total_score"], result["grade_tier"]) == (
+        86, 3, 89, "考场乱杀选手",
+    )
+    assert result["grade_tier_tagline"] == "断层领跑，裁判直呼内行"
     fourth = result["extra_defects"][3]["id"]
     reviewed = apply_extra_defect_verification(result, fourth, True, "复现实测")
-    assert (reviewed["extra_score"], reviewed["total_score"], reviewed["grade_tier"]) == (4, 90, "优秀")
+    assert (reviewed["extra_score"], reviewed["total_score"], reviewed["grade_tier"]) == (4, 90, "测试界扫地僧")
+    assert reviewed["deduction_annotations"] == result["deduction_annotations"]
     assert reviewed["extra_defects"][3]["verification_source"] == "review"
     assert reviewed["extra_defects"][3]["verification_note"] == "复现实测"
     assert apply_extra_defect_verification(reviewed, fourth, True)["extra_score"] == 4
@@ -262,8 +280,9 @@ def test_extra_defects_review_and_grade_tier_acceptance(answer, rubric):
     reviewed["base_score"] = 97
     hundred = apply_extra_defect_verification(reviewed, fourth, False)
     hundred_and_one = apply_extra_defect_verification(reviewed, fourth, True)
-    assert (hundred["total_score"], hundred["grade_tier"]) == (100, "优秀")
-    assert (hundred_and_one["total_score"], hundred_and_one["grade_tier"]) == (101, "超满分")
+    assert (hundred["total_score"], hundred["grade_tier"]) == (100, "测试界扫地僧")
+    assert (hundred_and_one["total_score"], hundred_and_one["grade_tier"]) == (101, "超满分大魔王")
+    assert hundred_and_one["grade_tier_tagline"] == "把出题人藏的 Bug 全揪出来了"
 
 
 def test_extra_defect_with_corresponding_jtl_is_verified_automatically(answer, rubric):
@@ -303,8 +322,10 @@ def test_collaboration_defect_distinguishes_approval_timing(answer, rubric):
 
 
 @pytest.mark.parametrize(("total", "tier"), [
-    (59.99, "待加强"), (60, "达标"), (79.99, "达标"), (80, "良好"),
-    (89, "良好"), (90, "优秀"), (100, "优秀"), (100.01, "超满分"), (101, "超满分"),
+    (19, "刚进考场热身"), (20, "三等奖已锁单"), (29, "三等奖已锁单"),
+    (30, "二等奖稳拿捏"), (39, "二等奖稳拿捏"), (40, "一等奖扛把子"),
+    (59, "一等奖扛把子"), (60, "考场乱杀选手"), (89, "考场乱杀选手"),
+    (90, "测试界扫地僧"), (100, "测试界扫地僧"), (100.01, "超满分大魔王"), (101, "超满分大魔王"),
 ])
 def test_grade_tier_boundaries(total, tier):
     assert calculate_grade_tier(total) == tier

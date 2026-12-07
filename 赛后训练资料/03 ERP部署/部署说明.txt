@@ -8,8 +8,11 @@
 
 Linux 在本目录运行 ./启动ERP.sh 双实例。
 Windows 在本目录的 PowerShell 运行 .\启动ERP.ps1 -Mode both。
-功能 ERP http://127.0.0.1:13000/，管理员重置 http://127.0.0.1:8080/。
-性能 ERP http://127.0.0.1:13001/，管理员重置 http://127.0.0.1:8081/。
+功能 ERP http://127.0.10.1:13000/，管理员重置 http://127.0.10.1:8080/。
+性能 ERP http://127.0.20.1:13000/，管理员重置 http://127.0.20.1:8080/。
+macOS 上先为 lo0 添加这两个地址，再运行 ./启动ERP.sh 双实例。
+  sudo ifconfig lo0 alias 127.0.10.1
+  sudo ifconfig lo0 alias 127.0.20.1
 每套实例各有自己的 MySQL、Redis 和训练数据。重复启动继续使用原来的数据。
 
 两台主机分别部署
@@ -17,10 +20,10 @@ Windows 在本目录的 PowerShell 运行 .\启动ERP.ps1 -Mode both。
 功能机运行 ./启动ERP.sh 功能，Windows 对应 .\启动ERP.ps1 -Mode function。
 性能机运行 ./启动ERP.sh 性能，Windows 对应 .\启动ERP.ps1 -Mode performance。
 两台主机各自选用训练网的本机 IP 绑定 ERP。Linux 可用下列命令替换地址后执行。
-  ERP_BIND=训练机本机IP ERP_WEB_PORT=13000 ERP_RESET_PORT=8080 ./启动ERP.sh 功能
-  ERP_BIND=训练机本机IP ERP_WEB_PORT=13000 ERP_RESET_PORT=8080 ./启动ERP.sh 性能
-Windows 先在 PowerShell 设置 $env:ERP_BIND、$env:ERP_WEB_PORT、$env:ERP_RESET_PORT，再运行与该机分工对应的脚本。
-训练工位只需用浏览器访问对应的 ERP 地址，无需服务器账号。给学员的地址使用训练网 IP 和各机的 ERP 端口。
+  ERP_FUNCTION_BIND=192.168.1.10 ./启动ERP.sh 功能
+  ERP_PERFORMANCE_BIND=192.168.1.20 ./启动ERP.sh 性能
+Windows 先在 PowerShell 设置相应的 $env:ERP_FUNCTION_BIND 或 $env:ERP_PERFORMANCE_BIND，再运行与该机分工对应的脚本。也可用 ERP_BIND 指定单实例的绑定地址，或用 ERP_RESET_BIND 单独指定重置地址。
+训练工位用浏览器访问对应的训练网 IP 和 13000 端口。平台也可用 ERP_FUNCTION_BIND 和 ERP_PERFORMANCE_BIND 配置两台机器的地址。重置地址单独配置时，在平台设置相应的 ERP_FUNCTION_RESET_HOST 或 ERP_PERFORMANCE_RESET_HOST。
 
 启动后确认
 
@@ -42,7 +45,7 @@ Windows 先在 PowerShell 设置 $env:ERP_BIND、$env:ERP_WEB_PORT、$env:ERP_RE
 
 管理员重置
 
-在该机本地浏览器打开对应重置地址。暂停本实例上的练习，输入启动目录 .训练密钥.env 中的 ERP_RESET_KEY，勾选确认并提交。重置会重新导入本实例的账号和业务样本，并注销该实例的所有会话。8080 或 8081 只绑定部署主机的环回地址。数据库和 Redis 端口只在各自容器网络内可用。
+暂停本实例上的练习，在浏览器打开对应重置地址。选择本轮 ERP 版本，输入启动目录 .训练密钥.env 中的 ERP_RESET_KEY，勾选确认并恢复。重置会重新导入本实例的账号和业务样本，并注销该实例的所有会话。恢复完成后打开该实例的 13000 端口并重新登录。重置页面默认在同一 IP 的 8080 端口。数据库和 Redis 端口只在各自容器网络内可用。
 
 停止实例
 

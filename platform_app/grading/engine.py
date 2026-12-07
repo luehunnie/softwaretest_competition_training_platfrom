@@ -9,7 +9,10 @@ from zipfile import BadZipFile
 from olefile.olefile import OleFileError
 from xlrd import XLRDError
 
-from .artifacts import inspect_jmeter, inspect_jtl, inspect_junit, inspect_loadrunner, inspect_postman, inspect_selenium
+from .annotations import deduction_annotation
+from .artifacts import (
+    SCRIPT_EXTENSIONS, inspect_jmeter, inspect_jtl, inspect_junit, inspect_loadrunner, inspect_postman, inspect_selenium,
+)
 from .criteria import case_coverage, case_structure, report_content, semantic_score, template_coverage, terminology
 from .defects import collect_defects, score_bug_coverage
 from .evidence import evidence_artifacts, report_references
@@ -18,11 +21,13 @@ from .records import extract_records
 from .semantic import concept_hits, folded
 
 _GRADE_TIERS = (
-    {"max_exclusive": 60, "label": "待加强"},
-    {"min_inclusive": 60, "max_exclusive": 80, "label": "达标"},
-    {"min_inclusive": 80, "max_exclusive": 90, "label": "良好"},
-    {"min_inclusive": 90, "max_inclusive": 100, "label": "优秀"},
-    {"min_exclusive": 100, "label": "超满分"},
+    {"max_exclusive": 20, "label": "刚进考场热身", "tagline": "离三等奖就差临门一脚"},
+    {"min_inclusive": 20, "max_exclusive": 30, "label": "三等奖已锁单", "tagline": "奖状已在路上，再冲二等"},
+    {"min_inclusive": 30, "max_exclusive": 40, "label": "二等奖稳拿捏", "tagline": "实力在线，离一等一步之遥"},
+    {"min_inclusive": 40, "max_exclusive": 60, "label": "一等奖扛把子", "tagline": "实打实一等奖水平，已经很强"},
+    {"min_inclusive": 60, "max_exclusive": 90, "label": "考场乱杀选手", "tagline": "断层领跑，裁判直呼内行"},
+    {"min_inclusive": 90, "max_inclusive": 100, "label": "测试界扫地僧", "tagline": "满分边缘游走，妥妥天花板"},
+    {"min_exclusive": 100, "label": "超满分大魔王", "tagline": "把出题人藏的 Bug 全揪出来了"},
 )
 _SECTION_CODE = re.compile(r"(?<![a-z0-9])a(?:11|13|[234579])(?![a-z0-9])")
 _FORMAT_ERRORS = (
@@ -68,9 +73,13 @@ class Submission:
         return [(doc, row) for doc in self.documents[code] for row in extract_records(doc, kind)]
 
 
+def deliverable_codes(name):
+    return [code.upper() for code in _SECTION_CODE.findall(folded(name))]
+
+
 def _deliverable_section(path, relative, sections):
     name = folded(path.name)
-    codes = {code.upper() for code in _SECTION_CODE.findall(name)}
+    codes = set(deliverable_codes(path.name))
     matches = [
         (section["code"] in codes, len(re.sub(r"[*?\[\]]", "", pattern)), section["code"])
         for section in sections if not codes or section["code"] in codes
@@ -81,12 +90,16 @@ def _deliverable_section(path, relative, sections):
 
 
 def calculate_grade_tier(total_score: float, grade_tiers=None) -> str:
-    for tier in _GRADE_TIERS if grade_tiers is None else grade_tiers:
+    return _grade_tier(total_score, _GRADE_TIERS if grade_tiers is None else grade_tiers)["label"]
+
+
+def _grade_tier(total_score, grade_tiers):
+    for tier in grade_tiers:
         if (
             tier.get("min_inclusive", float("-inf")) <= total_score <= tier.get("max_inclusive", float("inf"))
             and tier.get("min_exclusive", float("-inf")) < total_score < tier.get("max_exclusive", float("inf"))
         ):
-            return tier["label"]
+            return tier
     raise ValueError(f"评分表没有涵盖 {total_score} 分")
 
 
@@ -94,7 +107,9 @@ def _settle_score(result):
     verified = sum(defect["status"] == "verified" for defect in result["extra_defects"])
     result["extra_score"] = round(verified * result["extra_bug_point"], 2)
     result["total_score"] = round(result["base_score"] + result["extra_score"], 2)
-    result["grade_tier"] = calculate_grade_tier(result["total_score"], result["grade_tiers"])
+    tier = _grade_tier(result["total_score"], result["grade_tiers"])
+    result["grade_tier"] = tier["label"]
+    result["grade_tier_tagline"] = tier["tagline"]
     return result
 
 
@@ -105,16 +120,19 @@ def apply_extra_defect_verification(grade_result: dict, defect_id: str, verified
             defect["status"] = "verified" if verified else "rejected"
             defect["verification_source"] = "review"
             defect["verification_note"] = note
+            result["grade_tiers"] = deepcopy(list(_GRADE_TIERS))
+            result.setdefault("deduction_annotations", [])
             return _settle_score(result)
     raise KeyError(defect_id)
 
 
 def _script_artifact(submission, criterion):
     language = criterion["language"]
+    paths = submission.by_extension(SCRIPT_EXTENSIONS[language])
     files = submission.files
     findings = []
     if language == "python_selenium":
-        tasks, errors = inspect_selenium(submission.by_extension(".py"))
+        tasks, errors = inspect_selenium(paths)
         submission.errors.update({files[path]: error for path, error in errors.items()})
         task_facts = {
             "A7-01": "FX-RETURN-FEE 105.00 断言",
@@ -126,7 +144,7 @@ def _script_artifact(submission, criterion):
         count = len(tasks)
         details = {"tasks": {task: sorted(files[path] for path in paths) for task, paths in sorted(tasks.items())}}
     elif language == "java_junit":
-        result = inspect_junit(submission.by_extension(".java"))
+        result = inspect_junit(paths)
         submission.errors.update({files[path]: error for path, error in result.pop("errors").items()})
         boundaries = set(result["boundary_cases"])
         if result["implementation"] and "zero_floor" in boundaries:
@@ -141,7 +159,7 @@ def _script_artifact(submission, criterion):
             details[key] = [files[path] for path in result[key]]
     elif language == "jmeter":
         details = {}
-        for path in submission.by_extension(".jmx"):
+        for path in paths:
             plan = submission.parse(path, inspect_jmeter)
             if plan is None:
                 continue
@@ -157,7 +175,7 @@ def _script_artifact(submission, criterion):
         count = int(bool(findings))
     elif language == "loadrunner":
         details = {}
-        for path in submission.by_extension(".c"):
+        for path in paths:
             result = submission.parse(path, inspect_loadrunner)
             if result and result["transactions"] and result["requests"]:
                 details[files[path]] = result
@@ -166,7 +184,7 @@ def _script_artifact(submission, criterion):
         count = int(bool(findings))
     elif language == "postman":
         details, covered = {}, set()
-        for path in submission.by_extension(".json"):
+        for path in paths:
             result = submission.parse(path, inspect_postman)
             if result:
                 details[files[path]] = result
@@ -215,8 +233,11 @@ def _professionalism(submission, kind):
         return score, {"matching_files": valid, "other_files": invalid}
     if kind == "professionalism_template":
         matches = {code: template_coverage(code, documents) for code, documents in delivered.items()}
-        score = sum(score for score, _ in matches.values()) / len(matches) if matches else 0
-        return score, {"matched_fields": {code: fields for code, (_, fields) in matches.items()}}
+        score = sum(score for score, _, _ in matches.values()) / len(matches) if matches else 0
+        return score, {
+            "matched_fields": {code: fields for code, (_, fields, _) in matches.items()},
+            "missing_fields": {code: fields for code, (_, _, fields) in matches.items()},
+        }
     found, missing = report_references(
         (doc for documents in delivered.values() for doc in documents), submission.files, submission.root
     )
@@ -257,7 +278,8 @@ def grade_submission(submission_dir: Path, rubric: dict) -> dict:
         submission.records("A4", "bug"), rubric["expected_defects"], submission.files, submission_dir,
         submission.jtl_metrics,
     )
-    result_sections, missing_deliverables = [], []
+    expected_defects = {defect["id"]: defect for defect in rubric["expected_defects"]}
+    result_sections, missing_deliverables, deductions = [], [], []
     for section in sections:
         code = section["code"]
         paths = submission.deliverables[code]
@@ -273,11 +295,16 @@ def grade_submission(submission_dir: Path, rubric: dict) -> dict:
                 ratio, details = 0, {"reason": "unreadable_deliverable"}
             else:
                 ratio, details = _grade_criterion(criterion, code, submission, text, cases, bugs, screenshots)
-            criterion_scores.append({
+            scored = {
                 "id": criterion["id"], "name": criterion["name"], "kind": criterion["kind"],
                 "score": round(criterion["max_score"] * ratio, 2),
                 "max_score": criterion["max_score"], "details": details,
-            })
+            }
+            if criterion["kind"] == "script_artifact":
+                scored["language"] = criterion["language"]
+            criterion_scores.append(scored)
+            if scored["score"] < scored["max_score"]:
+                deductions.append(deduction_annotation(section, criterion, scored, submission, expected_defects))
         result_sections.append({
             "code": code, "section_group": section["section_group"], "title": section["title"],
             "score": round(sum(item["score"] for item in criterion_scores), 2), "max_score": section["max_score"],
@@ -293,6 +320,7 @@ def grade_submission(submission_dir: Path, rubric: dict) -> dict:
         "grade_tiers": deepcopy(rubric["grade_tiers"]),
         "sections": result_sections,
         "missing_deliverables": missing_deliverables,
+        "deduction_annotations": deductions,
         "extra_defects": extra_defects,
         "file_errors": submission.errors,
     })

@@ -82,7 +82,7 @@ services:
     volumes:
       - ../../erp_versions:/opt/reset/erp_versions:ro
     ports:
-      - '127.0.0.1:${ERP_RESET_PORT:-8080}:8080'
+      - '${ERP_RESET_BIND:-${ERP_BIND:-127.0.0.1}}:${ERP_RESET_PORT:-8080}:8080'
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/status', timeout=3).close()"]
       start_period: 30s

@@ -6,12 +6,12 @@
         <collectionProp name="Arguments.arguments">
           <elementProp name="erp_host" elementType="Argument">
             <stringProp name="Argument.name">erp_host</stringProp>
-            <stringProp name="Argument.value">127.0.0.1</stringProp>
+            <stringProp name="Argument.value">127.0.20.1</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="erp_port" elementType="Argument">
             <stringProp name="Argument.name">erp_port</stringProp>
-            <stringProp name="Argument.value">13001</stringProp>
+            <stringProp name="Argument.value">13000</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="erp_material" elementType="Argument">

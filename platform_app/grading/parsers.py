@@ -3,6 +3,7 @@ import io
 import posixpath
 import re
 import struct
+from itertools import groupby
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -12,7 +13,9 @@ import xlrd
 
 from .models import Document
 
-DOCUMENT_EXTENSIONS = {".doc", ".docx", ".xls", ".xlsx", ".csv", ".md", ".txt"}
+DOCUMENT_VIEW_EXTENSIONS = {".doc", ".docx", ".md"}
+SPREADSHEET_EXTENSIONS = {".xls", ".xlsx", ".csv"}
+DOCUMENT_EXTENSIONS = DOCUMENT_VIEW_EXTENSIONS | SPREADSHEET_EXTENSIONS | {".txt"}
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 WORDML = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 SHEETML = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -50,13 +53,30 @@ def _word_paragraph(paragraph):
     return "".join(parts[node.tag](node) for node in paragraph.iter() if node.tag in parts)
 
 
+def _docx_blocks(node, tables):
+    for child in node:
+        if child.tag == WORDML + "p":
+            text = _word_paragraph(child)
+            if text.strip():
+                style = child.find(f"{WORDML}pPr/{WORDML}pStyle")
+                outline = child.find(f"{WORDML}pPr/{WORDML}outlineLvl")
+                heading = outline is not None or (
+                    style is not None and style.get(WORDML + "val", "").lower().startswith(("heading", "title", "标题"))
+                )
+                yield {"type": "heading" if heading else "paragraph", "text": text}
+        elif child.tag == WORDML + "tbl":
+            yield {"type": "table", "rows": tables[child]}
+        else:
+            yield from _docx_blocks(child, tables)
+
+
 def _docx(path):
     with ZipFile(path) as package:
         body = ET.fromstring(package.read("word/document.xml")).find(WORDML + "body")
         images = _package_images(package, "word/media/")
     text = "\n".join(_word_paragraph(p) for p in body.iter(WORDML + "p"))
-    tables = tuple(
-        tuple(
+    tables = {
+        table: tuple(
             tuple(
                 "\n".join(_word_paragraph(p) for p in cell.iter(WORDML + "p"))
                 for cell in row.findall(WORDML + "tc")
@@ -64,14 +84,14 @@ def _docx(path):
             for row in table.findall(WORDML + "tr")
         )
         for table in body.iter(WORDML + "tbl")
-    )
+    }
     image_labels = tuple(
         node.attrib[attr]
         for node in body.iter() if node.tag.split("}")[-1] in {"docPr", "cNvPr"}
         for attr in ("name", "descr", "title")
         if images and attr in node.attrib
     )
-    return Document(path, text, tables, images, image_labels)
+    return Document(path, text, tuple(tables.values()), images, image_labels, tuple(_docx_blocks(body, tables)))
 
 
 def _u16(data, offset):
@@ -157,6 +177,7 @@ def _word_content(raw):
     raw = re.sub(r"[\x00-\x06\x08\x0e-\x1f]", "", raw)
     tables = []
     paragraphs = []
+    blocks = []
     for block in re.split(r"[\r\f]", raw):
         block = block.replace("\v", "\n")
         if ROW_END in block:
@@ -165,8 +186,12 @@ def _word_content(raw):
                 for row in block.split(ROW_END) if row
             )
             tables.append(rows)
-        paragraphs.append(block.replace(ROW_END, "\n").replace("\x07", "\t"))
-    return "\n".join(paragraphs).strip(), tuple(tables)
+            blocks.append({"type": "table", "rows": rows})
+        text = block.replace(ROW_END, "\n").replace("\x07", "\t")
+        paragraphs.append(text)
+        if ROW_END not in block and text.strip():
+            blocks.append({"type": "paragraph", "text": text})
+    return "\n".join(paragraphs).strip(), tuple(tables), tuple(blocks)
 
 
 _EMBEDDED_IMAGE = re.compile(
@@ -195,8 +220,8 @@ def _doc(path):
         marks = _word_paragraph_marks(word, table[papx_offset:papx_offset + papx_size]) if papx_size else {}
         raw = _word_pieces(word, table[clx_offset:clx_offset + clx_size], main_length, marks) if main_length else ""
         data = ole.openstream("Data").read() if ole.exists("Data") else b""
-    text, tables = _word_content(raw)
-    return Document(path, text, tables, _legacy_images(word, table, data))
+    text, tables, blocks = _word_content(raw)
+    return Document(path, text, tables, _legacy_images(word, table, data), blocks=blocks)
 
 
 def _cell_value(value):
@@ -282,6 +307,36 @@ def _text_tables(text):
         yield tuple(rows)
 
 
+_MARKDOWN_HEADING = re.compile(r"^\s{0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+
+
+def _markdown_line_kind(line):
+    if not line.strip():
+        return "blank"
+    if _MARKDOWN_HEADING.match(line):
+        return "heading"
+    if "|" in line or "\t" in line:
+        return "table"
+    return "paragraph"
+
+
+def _markdown_blocks(text):
+    for kind, lines in groupby(text.splitlines(), _markdown_line_kind):
+        if kind == "heading":
+            for line in lines:
+                yield {"type": kind, "text": _MARKDOWN_HEADING.match(line)[1]}
+        elif kind == "table":
+            rows = tuple(
+                tuple(cell.strip() for cell in line.strip().strip("|").split("|" if "|" in line else "\t"))
+                for line in lines
+            )
+            rows = tuple(row for row in rows if not all(re.fullmatch(r":?-{2,}:?", cell) for cell in row))
+            if rows:
+                yield {"type": kind, "rows": rows}
+        elif kind == "paragraph":
+            yield {"type": kind, "text": "\n".join(lines)}
+
+
 def parse_document(path: Path) -> Document:
     suffix = path.suffix.lower()
     if suffix in {".doc", ".docx", ".xls", ".xlsx"}:
@@ -292,4 +347,5 @@ def parse_document(path: Path) -> Document:
     if suffix == ".csv":
         table = tuple(tuple(row) for row in csv.reader(io.StringIO(text)))
         return Document(path, _flat_text((table,)), (table,))
-    return Document(path, text, tuple(_text_tables(text)))
+    blocks = tuple(_markdown_blocks(text)) if suffix == ".md" else ()
+    return Document(path, text, tuple(_text_tables(text)), blocks=blocks)

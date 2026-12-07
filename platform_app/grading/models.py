@@ -9,3 +9,4 @@ class Document:
     tables: tuple[tuple[tuple[str, ...], ...], ...] = ()
     images: tuple[str, ...] = ()
     image_labels: tuple[str, ...] = ()
+    blocks: tuple[dict, ...] = ()

@@ -193,9 +193,11 @@ class LocalRunner:
             [*_powershell(deployment / "启动ERP.ps1"), "-Mode", instance.target]
             if os.name == "nt" else ["bash", str(deployment / "启动ERP.sh"), instance.target]
         )
+        reset_host = instance.reset_host or instance.host
         env = {
             **os.environ, "ERP_WEB_PORT": str(instance.port), "ERP_RESET_PORT": str(instance.reset_port),
             "ERP_TRAINING_VERSION": version, "ERP_BIND": f"[{instance.host}]" if ":" in instance.host else instance.host,
+            "ERP_RESET_BIND": f"[{reset_host}]" if ":" in reset_host else reset_host,
             "PATH": str(Path(docker).parent) + os.pathsep + os.environ["PATH"],
         }
         log(f"启动{name}。")

@@ -10,11 +10,13 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSIONS = ROOT / 'erp_versions'
 VERSION_IDS = [f'v{index:02}' for index in range(1, 11)]
 TIERS = [
-    {'max_exclusive': 60, 'label': '待加强'},
-    {'min_inclusive': 60, 'max_exclusive': 80, 'label': '达标'},
-    {'min_inclusive': 80, 'max_exclusive': 90, 'label': '良好'},
-    {'min_inclusive': 90, 'max_inclusive': 100, 'label': '优秀'},
-    {'min_exclusive': 100, 'label': '超满分'},
+    {'max_exclusive': 20, 'label': '刚进考场热身', 'tagline': '离三等奖就差临门一脚'},
+    {'min_inclusive': 20, 'max_exclusive': 30, 'label': '三等奖已锁单', 'tagline': '奖状已在路上，再冲二等'},
+    {'min_inclusive': 30, 'max_exclusive': 40, 'label': '二等奖稳拿捏', 'tagline': '实力在线，离一等一步之遥'},
+    {'min_inclusive': 40, 'max_exclusive': 60, 'label': '一等奖扛把子', 'tagline': '实打实一等奖水平，已经很强'},
+    {'min_inclusive': 60, 'max_exclusive': 90, 'label': '考场乱杀选手', 'tagline': '断层领跑，裁判直呼内行'},
+    {'min_inclusive': 90, 'max_inclusive': 100, 'label': '测试界扫地僧', 'tagline': '满分边缘游走，妥妥天花板'},
+    {'min_exclusive': 100, 'label': '超满分大魔王', 'tagline': '把出题人藏的 Bug 全揪出来了'},
 ]
 SECTIONS = [
     ('A2', '功能测试', 'A2 测试计划', 5, ['*A2*测试计划*', '*测试计划*', '*软件测试方案*']),
@@ -131,11 +133,20 @@ def test_rubric_and_reference_contract(version_id):
     assert all((reference / file['path']).stat().st_size for file in index['files'])
     assert {defect_id for case in reference_cases['cases'] for defect_id in case['defect_ids']} == set(manifest['defect_ids'])
     assert {f'R{index:02}' for index in range(1, 16)} <= {case['requirement_id'] for case in reference_cases['cases']}
-    ElementTree.parse(reference / 'A9-库存预警.jmx')
+    plan = ElementTree.parse(reference / 'A9-库存预警.jmx')
+    arguments = {
+        arg.attrib['name']: arg.findtext("stringProp[@name='Argument.value']")
+        for arg in plan.findall(".//elementProp[@elementType='Argument']")
+    }
+    assert (arguments['erp_host'], arguments['erp_port']) == ('127.0.20.1', '13000')
+    assert 'default="http://127.0.10.1:13000"' in (reference / 'A7_页面查询.py').read_text(encoding='utf-8')
+    summary = (reference / 'reference_summary.md').read_text(encoding='utf-8')
+    assert all(value in summary for value in ('127.0.10.1:13000', '127.0.20.1:13000', 'erp_host=127.0.20.1', 'erp_port=13000'))
     collection = load(reference / 'A13-库存接口.postman_collection.json')
-    environment = load(reference / 'A13-功能环境.postman_environment.json')
+    environment = {entry['key']: entry['value'] for entry in load(reference / 'A13-功能环境.postman_environment.json')['values']}
     assert len(collection['item']) == 4
-    assert next(entry['value'] for entry in environment['values'] if entry['key'] == 'erp_token') == ''
+    assert environment['erp_token'] == ''
+    assert environment['base_url'] == 'http://127.0.10.1:13000/jshERP-boot'
 
 
 def test_catalog_seeds_and_distinct_runtime_combinations():

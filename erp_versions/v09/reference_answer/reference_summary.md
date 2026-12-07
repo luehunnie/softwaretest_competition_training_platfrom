@@ -1,6 +1,6 @@
 # v09 业务复核参考答案
 
-日期筛选覆盖 2026 年 11 月 25 日。功能实例承担界面用例、Selenium 和 Postman。性能实例承担 JMeter 和 LoadRunner。采集会话标识时使用对应的实例。
+日期筛选覆盖 2026 年 11 月 25 日。功能实例 `http://127.0.10.1:13000` 承担界面用例、Selenium 和 Postman。性能实例 `http://127.0.20.1:13000` 承担 JMeter 和 LoadRunner。采集会话标识时使用对应的实例。
 
 ## 功能测试
 
@@ -18,7 +18,7 @@ A3 见 `reference_cases.json`，A4 见 `reference_defects.json`。A5 按本轮�
 ## 工具题
 
 - A7 四题依次为失败、通过、失败、通过。第 3 题偏差出现在 `FX-WARN-EQ`。运行 `A7_页面查询.py`，按提示登录后为采购退货和进销存准备日期筛选，按当轮实测保存截图。
-- A9 先用 LOW 做 1 人 3 次回放。JMeter 与 LoadRunner 分别对 LOW 和 SLOW 跑 5 人各 10 次、升压 5 秒的场景。两样本的业务断言均应通过，SLOW 的 P95 预计超过 500 ms。使用当轮 50 个样本统计错误率、P95 和吞吐量。JMeter 在计划变量中切换 `erp_material`，LoadRunner 将配套 `Action.c` 放入 VuGen 的 Web HTTP/HTML 脚本。设置 `erp_host`、`erp_port`、`erp_material` 参数，从带 `ERP_TOKEN` 环境变量的进程启动工具。
+- A9 先用 LOW 做 1 人 3 次回放。JMeter 与 LoadRunner 分别对 LOW 和 SLOW 跑 5 人各 10 次、升压 5 秒的场景。两样本的业务断言均应通过，SLOW 的 P95 预计超过 500 ms。使用当轮 50 个样本统计错误率、P95 和吞吐量。JMeter 在计划变量中切换 `erp_material`，LoadRunner 将配套 `Action.c` 放入 VuGen 的 Web HTTP/HTML 脚本。设置 `erp_host=127.0.20.1`、`erp_port=13000` 及 `erp_material` 参数，从带 `ERP_TOKEN` 环境变量的进程启动工具。
 - A11 在 JUnit 4 环境运行 `SettlementRuleTest`。50000 分达到优惠门槛，50010 分的满额优惠为 2501 分。分别覆盖优惠券、实付下限和三个输入的两侧非法边界。
 - A13 导入本目录 Postman 环境和集合，核对 `base_url` 和本地 `erp_token`。四个请求的 HTTP 与业务状态应通过。`FX-WARN-EQ` 的业务断言预计失败，其余三条业务断言应通过。保存当轮响应，遮蔽会话标识。
 

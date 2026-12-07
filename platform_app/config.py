@@ -44,14 +44,14 @@ class ERPInstance:
 
 def configured_instances():
     instances = []
-    for target, port, reset_port in (("function", 13000, 8080), ("performance", 13001, 8081)):
+    for target, default_host in (("function", "127.0.10.1"), ("performance", "127.0.20.1")):
         prefix = f"ERP_{target.upper()}_"
         reset_host = os.getenv(prefix + "RESET_HOST")
         instances.append(ERPInstance(
             target=target,
-            host=local_ip(os.getenv(prefix + "HOST", "127.0.0.1")),
-            port=int(os.getenv(prefix + "WEB_PORT", port)),
-            reset_port=int(os.getenv(prefix + "RESET_PORT", reset_port)),
+            host=local_ip(os.getenv(prefix + "HOST") or os.getenv(prefix + "BIND") or default_host),
+            port=int(os.getenv(prefix + "WEB_PORT", 13000)),
+            reset_port=int(os.getenv(prefix + "RESET_PORT", 8080)),
             reset_host=local_ip(reset_host) if reset_host else None,
         ))
     return tuple(instances)

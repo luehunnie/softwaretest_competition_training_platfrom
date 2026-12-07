@@ -6,27 +6,44 @@
   "extra_bug_point": 1,
   "grade_tiers": [
     {
+      "max_exclusive": 20,
+      "label": "刚进考场热身",
+      "tagline": "离三等奖就差临门一脚"
+    },
+    {
+      "min_inclusive": 20,
+      "max_exclusive": 30,
+      "label": "三等奖已锁单",
+      "tagline": "奖状已在路上，再冲二等"
+    },
+    {
+      "min_inclusive": 30,
+      "max_exclusive": 40,
+      "label": "二等奖稳拿捏",
+      "tagline": "实力在线，离一等一步之遥"
+    },
+    {
+      "min_inclusive": 40,
       "max_exclusive": 60,
-      "label": "待加强"
+      "label": "一等奖扛把子",
+      "tagline": "实打实一等奖水平，已经很强"
     },
     {
       "min_inclusive": 60,
-      "max_exclusive": 80,
-      "label": "达标"
-    },
-    {
-      "min_inclusive": 80,
       "max_exclusive": 90,
-      "label": "良好"
+      "label": "考场乱杀选手",
+      "tagline": "断层领跑，裁判直呼内行"
     },
     {
       "min_inclusive": 90,
       "max_inclusive": 100,
-      "label": "优秀"
+      "label": "测试界扫地僧",
+      "tagline": "满分边缘游走，妥妥天花板"
     },
     {
       "min_exclusive": 100,
-      "label": "超满分"
+      "label": "超满分大魔王",
+      "tagline": "把出题人藏的 Bug 全揪出来了"
     }
   ],
   "expected_defects": [

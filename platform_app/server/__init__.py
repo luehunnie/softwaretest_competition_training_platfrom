@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from platform_app.config import EXAM_DURATION, http_authority, local_ip
 from platform_app.services import ApiError
 from platform_app.services.environment import Environment
-from platform_app.services.review import Review, mime_type, preview, safe_file
+from platform_app.services.review import Review, mime_type, safe_file
 from platform_app.services.runner import LocalRunner
 from platform_app.services.session import Sessions
 from platform_app.storage import Storage
@@ -137,12 +137,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, review.detail(parts[0]))
             elif len(parts) == 2 and parts[1] in ("submission-file", "reference-file"):
                 relative = query.get("path", [""])[0]
-                file = review.file(*parts, relative)
-                kind = mime_type(file)
-                if query.get("raw") == ["1"] or kind.startswith("image/"):
-                    self._file(file, kind, archived=True)
+                if query.get("raw") == ["1"]:
+                    file = review.file(*parts, relative)
+                    self._file(file, mime_type(file), archived=True)
                 else:
-                    self._json(200, preview(file, relative))
+                    self._json(200, review.file_preview(*parts, relative))
+            elif len(parts) == 2 and parts[1] == "compare":
+                self._json(200, review.compare(
+                    parts[0], query.get("submission_path", [""])[0], query.get("reference_path", [None])[0],
+                ))
             else:
                 raise ApiError(404, "找不到 API 路径。")
         else:

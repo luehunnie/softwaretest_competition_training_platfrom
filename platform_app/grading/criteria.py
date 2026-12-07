@@ -50,7 +50,8 @@ def template_coverage(code, documents):
     )
     groups = _TEMPLATE_FIELDS[code]
     matched = [group[0] for group in groups if any(_heading(field) in present for field in group)]
-    return len(matched) / len(groups), matched
+    missing = [group[0] for group in groups if group[0] not in matched]
+    return len(matched) / len(groups), matched, missing
 
 
 def _question_id(text):

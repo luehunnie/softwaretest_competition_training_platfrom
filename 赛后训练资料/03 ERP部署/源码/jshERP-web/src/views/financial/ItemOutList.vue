@@ -141,6 +141,9 @@
                 <a>删除</a>
               </a-popconfirm>
             </span>
+            <template slot="expenseAmount" slot-scope="amount, record">
+              {{ $store.state.trainingFlags.expenseAmountRound && record.billNo === 'TR-FIN-OUT' ? Number(amount).toFixed(0) : amount }}
+            </template>
             <template slot="customRenderStatus" slot-scope="status">
               <a-tag v-if="status == '0'" color="red">未审核</a-tag>
               <a-tag v-if="status == '1'" color="green">已审核</a-tag>
@@ -217,7 +220,7 @@
           { title: '操作员', dataIndex: 'userName',width:100, ellipsis:true},
           { title: '财务人员', dataIndex: 'handsPersonName',width:100},
           { title: '支出账户', dataIndex: 'accountName',width:100, ellipsis:true},
-          { title: '支出金额', dataIndex: 'changeAmount',width:80},
+          { title: '支出金额', dataIndex: 'changeAmount',width:80, scopedSlots: { customRender: 'expenseAmount' } },
           { title: '备注', dataIndex: 'remark',width:200},
           { title: '状态', dataIndex: 'status', width: 80, align: "center",
             scopedSlots: { customRender: 'customRenderStatus' }

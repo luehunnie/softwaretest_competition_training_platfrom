@@ -987,10 +987,11 @@ public class DepotItemService {
     }
 
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
-    public List<DepotItemStockWarningCount> findStockWarningCount(Integer offset, Integer rows, String materialParam, List<Long> depotList, List<Long> categoryList) {
+    public List<DepotItemStockWarningCount> findStockWarningCount(Integer offset, Integer rows, String materialParam,
+                                                                List<Long> depotList, List<Long> categoryList, String warningMode) {
         List<DepotItemStockWarningCount> list = null;
         try{
-            list =depotItemMapperEx.findStockWarningCount(offset, rows, materialParam, depotList, categoryList);
+            list =depotItemMapperEx.findStockWarningCount(offset, rows, materialParam, depotList, categoryList, warningMode);
         }catch(Exception e){
             JshException.readFail(logger, e);
         }
@@ -998,10 +999,11 @@ public class DepotItemService {
     }
 
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
-    public int findStockWarningCountTotal(String materialParam, List<Long> depotList, List<Long> categoryList) {
+    public int findStockWarningCountTotal(String materialParam, List<Long> depotList, List<Long> categoryList,
+                                         String warningMode) {
         int result = 0;
         try{
-            result =depotItemMapperEx.findStockWarningCountTotal(materialParam, depotList, categoryList);
+            result =depotItemMapperEx.findStockWarningCountTotal(materialParam, depotList, categoryList, warningMode);
         }catch(Exception e){
             JshException.readFail(logger, e);
         }

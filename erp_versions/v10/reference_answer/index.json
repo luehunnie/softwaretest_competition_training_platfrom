@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v10",
+  "version_name": "库存与账务",
+  "files": [
+    {
+      "path": "reference_summary.md"
+    },
+    {
+      "path": "reference_cases.json"
+    },
+    {
+      "path": "reference_defects.json"
+    },
+    {
+      "path": "A7_页面查询.py"
+    },
+    {
+      "path": "A9-库存预警.jmx"
+    },
+    {
+      "path": "A9-LoadRunner/Action.c"
+    },
+    {
+      "path": "SettlementRule.java"
+    },
+    {
+      "path": "SettlementRuleTest.java"
+    },
+    {
+      "path": "A13-库存接口.postman_collection.json"
+    },
+    {
+      "path": "A13-功能环境.postman_environment.json"
+    }
+  ]
+}

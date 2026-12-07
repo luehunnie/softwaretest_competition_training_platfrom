@@ -8,6 +8,8 @@ try {
     $previousWeb = $env:ERP_WEB_PORT
     $previousReset = $env:ERP_RESET_PORT
     $previousPerformance = $env:ERP_TRAINING_PERFORMANCE
+    $previousVersion = $env:ERP_TRAINING_VERSION
+    if (-not $previousVersion) { $env:ERP_TRAINING_VERSION = 'v01' }
     $config = '.训练密钥.env'
     if (-not (Test-Path -LiteralPath $config)) {
         $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -21,11 +23,14 @@ try {
         $lines | Set-Content -LiteralPath $config -Encoding Ascii
     }
     $images = @{
-        'erp-training-api:local' = '构建/后端.Dockerfile'
-        'erp-training-web:local' = '构建/前端.Dockerfile'
-        'erp-training-reset:local' = '构建/重置.Dockerfile'
+        'erp-training-api:versions' = '构建/后端.Dockerfile'
+        'erp-training-web:versions' = '构建/前端.Dockerfile'
+        'erp-training-reset:versions' = '构建/重置.Dockerfile'
     }
+    $installedImages = & docker image ls --format '{{.Repository}}:{{.Tag}}'
+    if ($LASTEXITCODE -ne 0) { throw "读取 Docker 镜像失败。Docker 退出码 $LASTEXITCODE。" }
     foreach ($image in $images.Keys) {
+        if ($installedImages -contains $image) { continue }
         & docker build -f $images[$image] -t $image .
         if ($LASTEXITCODE -ne 0) { throw "构建 $image 失败。Docker 退出码 $LASTEXITCODE。" }
     }
@@ -60,5 +65,6 @@ try {
     $env:ERP_WEB_PORT = $previousWeb
     $env:ERP_RESET_PORT = $previousReset
     $env:ERP_TRAINING_PERFORMANCE = $previousPerformance
+    $env:ERP_TRAINING_VERSION = $previousVersion
     Pop-Location
 }

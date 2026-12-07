@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v10",
+  "version_name": "库存与账务",
+  "defect_ids": [
+    "BUG-03",
+    "BUG-07",
+    "BUG-09",
+    "BUG-11",
+    "BUG-12",
+    "BUG-15"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "fin01",
+      "displayName": "fin01"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-CTRL",
+      "loginName": "sales02",
+      "from": "1",
+      "to": "9"
+    },
+    "purchaseReturnFee": "add",
+    "stockTotalRound": true,
+    "incomeAmountShift": false,
+    "expenseAmountRound": true
+  },
+  "backend_flags": {
+    "warningMode": "warn_within_safe_range",
+    "slowSampleDelayMs": 700
+  }
+}

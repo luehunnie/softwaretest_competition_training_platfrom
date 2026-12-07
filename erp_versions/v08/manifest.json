@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v08",
+  "version_name": "单据与结存",
+  "defect_ids": [
+    "BUG-03",
+    "BUG-07",
+    "BUG-08",
+    "BUG-10",
+    "BUG-13",
+    "BUG-14"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "saleslead",
+      "displayName": "销售专员"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-COOP",
+      "loginName": "sales01",
+      "from": "0",
+      "to": "1"
+    },
+    "purchaseReturnFee": "ignore",
+    "stockTotalRound": true,
+    "incomeAmountShift": false,
+    "expenseAmountRound": false
+  },
+  "backend_flags": {
+    "warningMode": "extra_low_quantity",
+    "slowSampleDelayMs": 800
+  }
+}

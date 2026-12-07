@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "default_version": "v01",
+  "versions": [
+    {
+      "version_id": "v01",
+      "version_name": "基础联调",
+      "manifest": "v01/manifest.json",
+      "seed": "v01/seed.sql",
+      "rubric": "v01/rubric.json",
+      "reference_answer": "v01/reference_answer/index.json"
+    },
+    {
+      "version_id": "v02",
+      "version_name": "仓储结算",
+      "manifest": "v02/manifest.json",
+      "seed": "v02/seed.sql",
+      "rubric": "v02/rubric.json",
+      "reference_answer": "v02/reference_answer/index.json"
+    },
+    {
+      "version_id": "v03",
+      "version_name": "订单对账",
+      "manifest": "v03/manifest.json",
+      "seed": "v03/seed.sql",
+      "rubric": "v03/rubric.json",
+      "reference_answer": "v03/reference_answer/index.json"
+    },
+    {
+      "version_id": "v04",
+      "version_name": "采购与销售",
+      "manifest": "v04/manifest.json",
+      "seed": "v04/seed.sql",
+      "rubric": "v04/rubric.json",
+      "reference_answer": "v04/reference_answer/index.json"
+    },
+    {
+      "version_id": "v05",
+      "version_name": "库存与支出",
+      "manifest": "v05/manifest.json",
+      "seed": "v05/seed.sql",
+      "rubric": "v05/rubric.json",
+      "reference_answer": "v05/reference_answer/index.json"
+    },
+    {
+      "version_id": "v06",
+      "version_name": "应退与应收",
+      "manifest": "v06/manifest.json",
+      "seed": "v06/seed.sql",
+      "rubric": "v06/rubric.json",
+      "reference_answer": "v06/reference_answer/index.json"
+    },
+    {
+      "version_id": "v07",
+      "version_name": "仓库协作",
+      "manifest": "v07/manifest.json",
+      "seed": "v07/seed.sql",
+      "rubric": "v07/rubric.json",
+      "reference_answer": "v07/reference_answer/index.json"
+    },
+    {
+      "version_id": "v08",
+      "version_name": "单据与结存",
+      "manifest": "v08/manifest.json",
+      "seed": "v08/seed.sql",
+      "rubric": "v08/rubric.json",
+      "reference_answer": "v08/reference_answer/index.json"
+    },
+    {
+      "version_id": "v09",
+      "version_name": "业务复核",
+      "manifest": "v09/manifest.json",
+      "seed": "v09/seed.sql",
+      "rubric": "v09/rubric.json",
+      "reference_answer": "v09/reference_answer/index.json"
+    },
+    {
+      "version_id": "v10",
+      "version_name": "库存与账务",
+      "manifest": "v10/manifest.json",
+      "seed": "v10/seed.sql",
+      "rubric": "v10/rubric.json",
+      "reference_answer": "v10/reference_answer/index.json"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import com.jsh.erp.base.BaseController;
 import com.jsh.erp.base.TableDataInfo;
 import com.jsh.erp.datasource.entities.PlatformConfig;
 import com.jsh.erp.service.PlatformConfigService;
+import com.jsh.erp.service.TrainingVersionService;
 import com.jsh.erp.utils.BaseResponseInfo;
 import com.jsh.erp.utils.Constants;
 import com.jsh.erp.utils.ErpInfo;
@@ -13,10 +14,13 @@ import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +39,18 @@ public class PlatformConfigController extends BaseController {
 
     @Resource
     private PlatformConfigService platformConfigService;
+
+    @Resource
+    private TrainingVersionService trainingVersionService;
+
+    @GetMapping("/trainingVersion")
+    public ResponseEntity<Map<String, Object>> trainingVersion() throws IOException {
+        JSONObject manifest = trainingVersionService.current();
+        Map<String, Object> config = new HashMap<>();
+        config.put("version_id", manifest.getString("version_id"));
+        config.put("frontend_flags", manifest.getJSONObject("frontend_flags"));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(config);
+    }
 
     @GetMapping(value = "/info")
     @ApiOperation(value = "根据id获取信息")

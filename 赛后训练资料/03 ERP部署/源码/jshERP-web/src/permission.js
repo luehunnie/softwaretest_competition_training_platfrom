@@ -5,6 +5,7 @@ import NProgress from 'nprogress' // progress bar
 import 'nprogress/nprogress.css' // progress bar style
 import { USER_ID,INDEX_MAIN_PAGE_PATH } from '@/store/mutation-types'
 import { generateIndexRouter } from "@/utils/util"
+import { getAction } from '@/api/manage'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
@@ -19,7 +20,10 @@ router.beforeEach((to, from, next) => {
       NProgress.done()
     } else {
       if (store.getters.permissionList.length === 0) {
-        store.dispatch('GetPermissionList').then(res => {
+        getAction('/platformConfig/trainingVersion').then(config => {
+          store.commit('SET_TRAINING_FLAGS', config.frontend_flags)
+          return store.dispatch('GetPermissionList')
+        }).then(res => {
           const menuData = res;
           if (menuData === null || menuData === "" || menuData === undefined) {
             return;

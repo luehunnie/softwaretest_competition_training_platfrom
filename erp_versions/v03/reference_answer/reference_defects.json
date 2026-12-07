@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v03",
+  "version_name": "订单对账",
+  "defects": [
+    {
+      "id": "BUG-06",
+      "module": "收入结算",
+      "category": "business",
+      "severity": "高",
+      "priority": "key",
+      "title": "收入单列表金额放大十倍",
+      "sample_code": "TR-FIN-IN",
+      "summary": "小数点丢失造成收入列表和明细对账错误。",
+      "reproduction_steps": [
+        "以 finlead 登录功能实例，收入单日期覆盖 2026-11-25，按编号查询 TR-FIN-IN。",
+        "查看收入金额并打开详情对账，再查 TR-FIN-CTRL。"
+      ],
+      "expected": "TR-FIN-IN 两处金额均为 23.40 元，TR-FIN-CTRL 为 20.00 元。",
+      "actual": "TR-FIN-IN 列表为 234，详情是 23.40 元。TR-FIN-CTRL 两处均为 20.00 元。",
+      "semantic_concepts": [
+        [
+          "收入单",
+          "收入结算",
+          "TR-FIN-IN"
+        ],
+        [
+          "列表",
+          "表格"
+        ],
+        [
+          "234",
+          "十倍",
+          "小数点丢失"
+        ],
+        [
+          "详情",
+          "明细",
+          "23.40"
+        ]
+      ],
+      "evidence_hints": [
+        "同一收入单的列表和详情截屏，保留单号、金额和账户。"
+      ]
+    },
+    {
+      "id": "BUG-07",
+      "module": "库存预警接口性能",
+      "category": "performance",
+      "severity": "中",
+      "priority": "key",
+      "title": "慢样本的 P95 超过 500 毫秒",
+      "sample_code": "FX-WARN-SLOW",
+      "summary": "库存预警业务断言可通过，慢样本响应时间超过验收线。",
+      "reproduction_steps": [
+        "从性能实例正常登录取得该实例的会话标识。",
+        "用 FX-WARN-LOW 单用户执行 3 次回放，再以 5 个虚拟用户、升压 5 秒、每用户 10 次运行 LOW 和 SLOW。",
+        "保存两轮各 50 个样本的 P95、错误率和吞吐量。"
+      ],
+      "expected": "两轮查询均返回正确业务结果，错误率不超过 1%，P95 不超过 500 ms。",
+      "actual": "SLOW 的业务结果正确，P95 超过 500 ms。LOW 用作同负载对照。",
+      "semantic_concepts": [
+        [
+          "性能实例",
+          "库存预警接口",
+          "FX-WARN-SLOW"
+        ],
+        [
+          "P95",
+          "95百分位",
+          "第95百分位"
+        ],
+        [
+          "500ms",
+          "500毫秒",
+          "超时延验收线",
+          "响应慢"
+        ]
+      ],
+      "evidence_hints": [
+        "同负载 LOW 和 SLOW 的聚合结果，包含样本数、P95、错误率、吞吐量和单位。",
+        "JMeter 线程组及 LoadRunner 场景或事务截图。"
+      ]
+    },
+    {
+      "id": "BUG-09",
+      "module": "登录与协作",
+      "category": "ui",
+      "severity": "中",
+      "priority": "normal",
+      "title": "财务专员的欢迎栏显示登录名",
+      "sample_code": "fin01",
+      "summary": "主页把登录标识当作岗位名称，财务组看到的身份不符合要求。",
+      "reproduction_steps": [
+        "用 fin01 正常登录功能实例。",
+        "查看首页右上方欢迎栏，对照角色表。"
+      ],
+      "expected": "显示财务专员。",
+      "actual": "显示登录名 fin01。",
+      "semantic_concepts": [
+        [
+          "fin01",
+          "财务专员"
+        ],
+        [
+          "欢迎栏",
+          "页头",
+          "显示名称"
+        ],
+        [
+          "显示账号",
+          "登录名",
+          "岗位显示错误"
+        ]
+      ],
+      "evidence_hints": [
+        "登录账号和欢迎栏截图，遮蔽密码和会话值。"
+      ]
+    },
+    {
+      "id": "BUG-10",
+      "module": "销售订单",
+      "category": "concurrency",
+      "severity": "中",
+      "priority": "key",
+      "title": "主管审核前销售专员甲已看到已审核",
+      "sample_code": "TR-SALES-COOP",
+      "summary": "未审核订单在不同账号窗口上显示不同状态，影响审核交接。",
+      "reproduction_steps": [
+        "重置后分别以 saleslead、sales01、sales02 在独立窗口登录。",
+        "在 saleslead 操作审核之前，各窗口按 TR-SALES-COOP 重新查询并比较状态。"
+      ],
+      "expected": "基础样本尚未审核，三个窗口均显示未审核。",
+      "actual": "sales01 显示已审核，saleslead 和 sales02 显示未审核。",
+      "semantic_concepts": [
+        [
+          "销售订单",
+          "TR-SALES-COOP"
+        ],
+        [
+          "sales01",
+          "销售专员甲"
+        ],
+        [
+          "审核前",
+          "待审核",
+          "未审核"
+        ],
+        [
+          "已审核",
+          "提前显示已审核"
+        ]
+      ],
+      "evidence_hints": [
+        "主管和两名专员在审核前的同单号截图。"
+      ]
+    },
+    {
+      "id": "BUG-14",
+      "module": "库存预警",
+      "category": "api",
+      "severity": "中",
+      "priority": "key",
+      "title": "功能实例建议入库量多算 1 件",
+      "sample_code": "FX-WARN-LOW",
+      "summary": "建议补货量大于安全库存的实际差额。",
+      "reproduction_steps": [
+        "在功能实例正常登录，用 Postman 查询 findStockWarningCount。",
+        "参数为 currentPage=1、pageSize=10、depotId=14、mpList 为空、materialParam=FX-WARN-LOW，核对行内建议入库量。"
+      ],
+      "expected": "现存 9、下限 10，total=1 且 lowCritical=1。",
+      "actual": "现存和下限数值正确，total=1，lowCritical=2。",
+      "semantic_concepts": [
+        [
+          "库存预警",
+          "FX-WARN-LOW"
+        ],
+        [
+          "建议入库",
+          "补货数量",
+          "lowCritical"
+        ],
+        [
+          "多算1件",
+          "补货2件",
+          "lowCritical=2"
+        ]
+      ],
+      "evidence_hints": [
+        "在功能实例保留请求和响应，含现存量、下限和 lowCritical，遮蔽会话值。"
+      ]
+    }
+  ]
+}

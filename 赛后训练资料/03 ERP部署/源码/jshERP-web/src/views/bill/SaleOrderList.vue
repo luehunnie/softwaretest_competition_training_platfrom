@@ -195,11 +195,11 @@
               </a-popconfirm>
             </span>
             <template slot="customRenderStatus" slot-scope="status, record">
-              <a-tag v-if="status == '0' || showOldCooperationStatus(status, record)" color="red">未审核</a-tag>
-              <a-tag v-else-if="status == '1'" color="green">已审核</a-tag>
-              <a-tag v-if="status == '2'" color="cyan">完成销售</a-tag>
-              <a-tag v-if="status == '3'" color="blue">部分销售</a-tag>
-              <a-tag v-if="status == '9'" color="orange">审核中</a-tag>
+              <a-tag v-if="displayOrderStatus(status, record) == '0'" color="red">未审核</a-tag>
+              <a-tag v-else-if="displayOrderStatus(status, record) == '1'" color="green">已审核</a-tag>
+              <a-tag v-else-if="status == '2'" color="cyan">完成销售</a-tag>
+              <a-tag v-else-if="status == '3'" color="blue">部分销售</a-tag>
+              <a-tag v-else-if="displayOrderStatus(status, record) == '9'" color="orange">审核中</a-tag>
             </template>
             <template slot="customRenderPurchaseStatus" slot-scope="purchaseStatus">
               <a-tag v-if="purchaseStatus == '0'" color="red">未采购</a-tag>
@@ -357,8 +357,13 @@
     computed: {
     },
     methods: {
-      showOldCooperationStatus(status, record) {
-        return status === '1' && record.number === 'TR-SALES-COOP' && this.$store.getters.userInfo.loginName === 'sales02'
+      displayOrderStatus(status, record) {
+        const override = this.$store.state.trainingFlags.salesOrderStatus
+        if (override && status === override.from && record.number === override.billNo
+          && this.$store.getters.userInfo.loginName === override.loginName) {
+          return override.to
+        }
+        return status
       },
       getSystemConfig() {
         getCurrentSystemConfig().then((res) => {

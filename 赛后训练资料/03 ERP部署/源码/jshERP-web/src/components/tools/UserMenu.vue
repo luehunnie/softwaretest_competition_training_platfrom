@@ -44,7 +44,7 @@
     <a-dropdown>
       <span v-if="isDesktop()" class="action ant-dropdown-link user-dropdown-menu">
         <a-icon type="down-circle"/>
-        <span style="margin-left:4px">欢迎您，{{ userInfo().loginName === 'purchase01' ? '训练显示占位' : nickname() }}</span>
+        <span style="margin-left:4px">欢迎您，{{ displayName }}</span>
       </span>
       <a-menu slot="overlay" class="user-dropdown-menu-wrapper">
         <a-menu-item key="3"  @click="systemSetting">
@@ -115,6 +115,10 @@
       this.isShowAd()
     },
     computed: {
+      displayName() {
+        const override = this.$store.state.trainingFlags.welcomeName
+        return override && this.userInfo().loginName === override.loginName ? override.displayName : this.nickname()
+      },
       ...mapState({
         // 后台菜单
         permissionMenuList: state => state.user.permissionList

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v07",
+  "version_name": "仓库协作",
+  "defect_ids": [
+    "BUG-04",
+    "BUG-05",
+    "BUG-07",
+    "BUG-12",
+    "BUG-15"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "purchase01",
+      "displayName": "训练显示占位"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-COOP",
+      "loginName": "sales02",
+      "from": "1",
+      "to": "0"
+    },
+    "purchaseReturnFee": "add",
+    "stockTotalRound": false,
+    "incomeAmountShift": false,
+    "expenseAmountRound": true
+  },
+  "backend_flags": {
+    "warningMode": "warn_within_safe_range",
+    "slowSampleDelayMs": 750
+  }
+}

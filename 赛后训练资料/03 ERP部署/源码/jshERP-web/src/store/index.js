@@ -19,10 +19,12 @@ export default new Vuex.Store({
     enhance
   },
   state: {
-
+    trainingFlags: {}
   },
   mutations: {
-
+    SET_TRAINING_FLAGS(state, flags) {
+      state.trainingFlags = flags
+    }
   },
   actions: {
 

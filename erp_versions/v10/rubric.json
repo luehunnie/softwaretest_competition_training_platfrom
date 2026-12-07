@@ -1,0 +1,1655 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v10",
+  "version_name": "库存与账务",
+  "base_max_score": 100,
+  "extra_bug_point": 1,
+  "grade_tiers": [
+    {
+      "max_exclusive": 60,
+      "label": "待加强"
+    },
+    {
+      "min_inclusive": 60,
+      "max_exclusive": 80,
+      "label": "达标"
+    },
+    {
+      "min_inclusive": 80,
+      "max_exclusive": 90,
+      "label": "良好"
+    },
+    {
+      "min_inclusive": 90,
+      "max_inclusive": 100,
+      "label": "优秀"
+    },
+    {
+      "min_exclusive": 100,
+      "label": "超满分"
+    }
+  ],
+  "expected_defects": [
+    {
+      "id": "BUG-03",
+      "module": "进销存统计",
+      "category": "business",
+      "severity": "中",
+      "priority": "key",
+      "title": "总结存金额只显示整数",
+      "sample_code": "FX-PRICE",
+      "summary": "报表汇总损失小数精度，无法与结存明细对账。",
+      "reproduction_steps": [
+        "以 trainingadmin 登录功能实例，在进销存统计筛选仓库1和 FX-PRICE，日期覆盖 2026-11-25。",
+        "查看结存明细和页面总结存金额，再用结存金额接口核对。"
+      ],
+      "expected": "结存 3 件，单位成本 7.80 元，总结存金额 23.40 元。",
+      "actual": "页面总结存金额 23，明细和接口仍为 23.40 元。",
+      "semantic_concepts": [
+        [
+          "进销存",
+          "库存结存",
+          "结存报表"
+        ],
+        [
+          "总结存金额",
+          "结存汇总",
+          "库存金额"
+        ],
+        [
+          "小数丢失",
+          "整数",
+          "23.40",
+          "23元"
+        ]
+      ],
+      "evidence_hints": [
+        "FX-PRICE、查询日期、仓库、结存尾部汇总。",
+        "接口 getInOutStockCountMoney 的 totalCount。"
+      ]
+    },
+    {
+      "id": "BUG-07",
+      "module": "库存预警接口性能",
+      "category": "performance",
+      "severity": "中",
+      "priority": "key",
+      "title": "慢样本的 P95 超过 500 毫秒",
+      "sample_code": "FX-WARN-SLOW",
+      "summary": "库存预警业务断言可通过，慢样本响应时间超过验收线。",
+      "reproduction_steps": [
+        "从性能实例正常登录取得该实例的会话标识。",
+        "用 FX-WARN-LOW 单用户执行 3 次回放，再以 5 个虚拟用户、升压 5 秒、每用户 10 次运行 LOW 和 SLOW。",
+        "保存两轮各 50 个样本的 P95、错误率和吞吐量。"
+      ],
+      "expected": "两轮查询均返回正确业务结果，错误率不超过 1%，P95 不超过 500 ms。",
+      "actual": "SLOW 的业务结果正确，P95 超过 500 ms。LOW 用作同负载对照。",
+      "semantic_concepts": [
+        [
+          "性能实例",
+          "库存预警接口",
+          "FX-WARN-SLOW"
+        ],
+        [
+          "P95",
+          "95百分位",
+          "第95百分位"
+        ],
+        [
+          "500ms",
+          "500毫秒",
+          "超时延验收线",
+          "响应慢"
+        ]
+      ],
+      "evidence_hints": [
+        "同负载 LOW 和 SLOW 的聚合结果，包含样本数、P95、错误率、吞吐量和单位。",
+        "JMeter 线程组及 LoadRunner 场景或事务截图。"
+      ]
+    },
+    {
+      "id": "BUG-09",
+      "module": "登录与协作",
+      "category": "ui",
+      "severity": "中",
+      "priority": "normal",
+      "title": "财务专员的欢迎栏显示登录名",
+      "sample_code": "fin01",
+      "summary": "主页把登录标识当作岗位名称，财务组看到的身份不符合要求。",
+      "reproduction_steps": [
+        "用 fin01 正常登录功能实例。",
+        "查看首页右上方欢迎栏，对照角色表。"
+      ],
+      "expected": "显示财务专员。",
+      "actual": "显示登录名 fin01。",
+      "semantic_concepts": [
+        [
+          "fin01",
+          "财务专员"
+        ],
+        [
+          "欢迎栏",
+          "页头",
+          "显示名称"
+        ],
+        [
+          "显示账号",
+          "登录名",
+          "岗位显示错误"
+        ]
+      ],
+      "evidence_hints": [
+        "登录账号和欢迎栏截图，遮蔽密码和会话值。"
+      ]
+    },
+    {
+      "id": "BUG-11",
+      "module": "销售订单",
+      "category": "concurrency",
+      "severity": "中",
+      "priority": "key",
+      "title": "已审核对照单在销售专员乙的列表显示审核中",
+      "sample_code": "TR-SALES-CTRL",
+      "summary": "预置已审核订单的状态在销售专员窗口间不一致。",
+      "reproduction_steps": [
+        "重置后以 sales01 和 sales02 在独立浏览器配置登录。",
+        "在销售订单按 TR-SALES-CTRL 查询并比较状态。"
+      ],
+      "expected": "TR-SALES-CTRL 初始已审核，两边均显示已审核。",
+      "actual": "sales01 显示已审核，sales02 显示审核中。",
+      "semantic_concepts": [
+        [
+          "销售订单",
+          "TR-SALES-CTRL"
+        ],
+        [
+          "sales02",
+          "销售专员乙"
+        ],
+        [
+          "已审核",
+          "预先审核"
+        ],
+        [
+          "审核中",
+          "审批中"
+        ]
+      ],
+      "evidence_hints": [
+        "同一 TR-SALES-CTRL 单据两个专员窗口的截图，注明账号。"
+      ]
+    },
+    {
+      "id": "BUG-12",
+      "module": "支出结算",
+      "category": "business",
+      "severity": "高",
+      "priority": "key",
+      "title": "支出单列表把 7.80 元取整为 8 元",
+      "sample_code": "TR-FIN-OUT",
+      "summary": "列表金额精度和支出明细不同，影响账户结算核对。",
+      "reproduction_steps": [
+        "用 finlead 进入支出单，日期设为覆盖 2026-11-25，查询 TR-FIN-OUT。",
+        "从列表打开查看，与账户1和支出金额比较。"
+      ],
+      "expected": "列表和单据详情中账户1的金额为 7.80 元。",
+      "actual": "列表显示 8 元，单据详情保留 7.80 元。",
+      "semantic_concepts": [
+        [
+          "支出单",
+          "支出结算",
+          "TR-FIN-OUT"
+        ],
+        [
+          "列表",
+          "表格"
+        ],
+        [
+          "取整",
+          "四舍五入",
+          "8元"
+        ],
+        [
+          "明细",
+          "详情",
+          "7.80"
+        ]
+      ],
+      "evidence_hints": [
+        "同一账户和单号的支出单列表及详情截图。"
+      ]
+    },
+    {
+      "id": "BUG-15",
+      "module": "库存预警",
+      "category": "api",
+      "severity": "中",
+      "priority": "key",
+      "title": "安全区间内的样本产生预警",
+      "sample_code": "FX-WARN-HIGH",
+      "summary": "安全区间内的库存产生多余的告警记录。",
+      "reproduction_steps": [
+        "在功能实例正常登录，用 Postman 查询 findStockWarningCount。",
+        "参数为 currentPage=1、pageSize=10、depotId=14、mpList 为空、materialParam=FX-WARN-HIGH，对照库存与上下限。"
+      ],
+      "expected": "库存为 11，安全区间 10–50，total=0 且 rows=[]。",
+      "actual": "返回 1 条预警，库存为 11，两种建议量均为空。",
+      "semantic_concepts": [
+        [
+          "库存预警",
+          "FX-WARN-HIGH"
+        ],
+        [
+          "安全区间",
+          "库存11",
+          "高于下限",
+          "上下限以内"
+        ],
+        [
+          "错误预警",
+          "total=1",
+          "多出一条"
+        ]
+      ],
+      "evidence_hints": [
+        "仓库1的查询条件、total、rows、库存及上下限，遮蔽会话值。"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "code": "A2",
+      "section_group": "功能测试",
+      "title": "A2 测试计划",
+      "max_score": 5,
+      "deliverable_patterns": [
+        "*A2*测试计划*",
+        "*测试计划*",
+        "*软件测试方案*"
+      ],
+      "criteria": [
+        {
+          "id": "A2-scope",
+          "name": "测试对象、需求范围与环境",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "R01",
+              "需求书",
+              "采购、库存、销售和财务"
+            ],
+            [
+              "功能实例",
+              "功能测试机",
+              "功能环境"
+            ],
+            [
+              "性能实例",
+              "性能测试机",
+              "性能环境"
+            ]
+          ],
+          "min_groups": 2
+        },
+        {
+          "id": "A2-roles",
+          "name": "人员与任务分工",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "选手甲",
+              "人员分工",
+              "成员",
+              "职责"
+            ],
+            [
+              "选手乙",
+              "并行",
+              "复核",
+              "互检"
+            ]
+          ],
+          "min_groups": 2
+        },
+        {
+          "id": "A2-strategy",
+          "name": "功能和工具测试策略",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "场景法",
+              "业务流转",
+              "等价类",
+              "边界值"
+            ],
+            [
+              "Selenium",
+              "Postman",
+              "JUnit",
+              "JMeter",
+              "LoadRunner"
+            ]
+          ]
+        },
+        {
+          "id": "A2-schedule",
+          "name": "四小时进度与阶段安排",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "240",
+              "四小时",
+              "4小时",
+              "进度"
+            ],
+            [
+              "准备",
+              "执行",
+              "汇总",
+              "交卷"
+            ]
+          ]
+        },
+        {
+          "id": "A2-risk",
+          "name": "风险、暂停恢复和验收条件",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "风险",
+              "暂停",
+              "阻塞"
+            ],
+            [
+              "恢复",
+              "重置",
+              "重新登录"
+            ],
+            [
+              "通过准则",
+              "验收",
+              "错误率",
+              "P95"
+            ]
+          ],
+          "min_groups": 2
+        }
+      ]
+    },
+    {
+      "code": "A3",
+      "section_group": "功能测试",
+      "title": "A3 测试用例",
+      "max_score": 15,
+      "deliverable_patterns": [
+        "*A3*测试用例*",
+        "*测试用例*"
+      ],
+      "criteria": [
+        {
+          "id": "A3-coverage",
+          "name": "需求及重点用例覆盖",
+          "max_score": 11,
+          "kind": "case_coverage",
+          "min_cases": 18,
+          "key_case_groups": [
+            {
+              "id": "R01",
+              "name": "双人登录和销售订单状态",
+              "concept_groups": [
+                [
+                  "登录",
+                  "岗位名称",
+                  "欢迎栏"
+                ],
+                [
+                  "TR-SALES-COOP",
+                  "销售订单",
+                  "同一单据"
+                ],
+                [
+                  "审核",
+                  "同时查询",
+                  "状态"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R02",
+              "name": "采购入库和明细",
+              "concept_groups": [
+                [
+                  "采购入库",
+                  "TR-PUR-IN"
+                ],
+                [
+                  "仓库",
+                  "供应商",
+                  "入库数量"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R03",
+              "name": "采购退货有费用和零费用",
+              "concept_groups": [
+                [
+                  "采购退货",
+                  "待退金额"
+                ],
+                [
+                  "FX-RETURN-FEE",
+                  "附加费用",
+                  "其它费用",
+                  "其他费用"
+                ],
+                [
+                  "FX-RETURN-ZERO",
+                  "零费用",
+                  "零附加费用"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R04-warning",
+              "name": "库存预警边界",
+              "concept_groups": [
+                [
+                  "FX-WARN-LOW",
+                  "低于下限"
+                ],
+                [
+                  "FX-WARN-EQ",
+                  "等于下限"
+                ],
+                [
+                  "FX-WARN-HIGH",
+                  "高于下限"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R04-value",
+              "name": "结存与汇总金额",
+              "concept_groups": [
+                [
+                  "进销存",
+                  "库存分布",
+                  "结存"
+                ],
+                [
+                  "FX-PRICE",
+                  "总结存金额",
+                  "23.40"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R05",
+              "name": "入库审核和反审核",
+              "concept_groups": [
+                [
+                  "TR-IN-AUDIT",
+                  "其它入库",
+                  "入库审核"
+                ],
+                [
+                  "审核",
+                  "反审核"
+                ],
+                [
+                  "库存",
+                  "26",
+                  "28"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R06",
+              "name": "出库审核和反审核",
+              "concept_groups": [
+                [
+                  "TR-OUT-AUDIT",
+                  "其它出库",
+                  "出库审核"
+                ],
+                [
+                  "审核",
+                  "反审核"
+                ],
+                [
+                  "库存",
+                  "26",
+                  "25"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R07",
+              "name": "仓库调拨守恒",
+              "concept_groups": [
+                [
+                  "TR-TRANSFER",
+                  "调拨"
+                ],
+                [
+                  "调出仓",
+                  "仓库1"
+                ],
+                [
+                  "调入仓",
+                  "仓库2"
+                ],
+                [
+                  "合计不变",
+                  "守恒",
+                  "29"
+                ]
+              ],
+              "min_groups": 3
+            },
+            {
+              "id": "R08",
+              "name": "销售出库和金额",
+              "concept_groups": [
+                [
+                  "TR-SALE-OUT",
+                  "销售出库"
+                ],
+                [
+                  "客户",
+                  "36.00",
+                  "出库数量"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R09",
+              "name": "销售退货回仓",
+              "concept_groups": [
+                [
+                  "TR-SALE-RET",
+                  "销售退货"
+                ],
+                [
+                  "入库",
+                  "回仓",
+                  "库存增加"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R10",
+              "name": "收入单列表及详情",
+              "concept_groups": [
+                [
+                  "TR-FIN-IN",
+                  "收入单"
+                ],
+                [
+                  "详情",
+                  "明细",
+                  "账户统计"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R11",
+              "name": "支出单列表及详情",
+              "concept_groups": [
+                [
+                  "TR-FIN-OUT",
+                  "支出单"
+                ],
+                [
+                  "详情",
+                  "明细",
+                  "账户统计"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R12",
+              "name": "商品条码和单位",
+              "concept_groups": [
+                [
+                  "商品管理",
+                  "商品信息"
+                ],
+                [
+                  "条码",
+                  "TR-STOCK-01"
+                ],
+                [
+                  "单位",
+                  "重复",
+                  "唯一性"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R13",
+              "name": "仓库信息及选择器",
+              "concept_groups": [
+                [
+                  "仓库信息",
+                  "仓库2"
+                ],
+                [
+                  "启用",
+                  "仓库选择",
+                  "筛选"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R14",
+              "name": "供应商资料及单据",
+              "concept_groups": [
+                [
+                  "供应商",
+                  "供应商1"
+                ],
+                [
+                  "采购",
+                  "入库选择器",
+                  "退货详情"
+                ]
+              ],
+              "min_groups": 2
+            },
+            {
+              "id": "R15",
+              "name": "客户资料及单据",
+              "concept_groups": [
+                [
+                  "客户资料",
+                  "客户信息",
+                  "客户1"
+                ],
+                [
+                  "销售",
+                  "出库选择器",
+                  "退货详情"
+                ]
+              ],
+              "min_groups": 2
+            }
+          ]
+        },
+        {
+          "id": "A3-structure",
+          "name": "可执行用例字段及证据",
+          "max_score": 4,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "用例编号",
+              "用例ID"
+            ],
+            [
+              "需求编号",
+              "需求ID"
+            ],
+            [
+              "角色",
+              "前置条件",
+              "前提"
+            ],
+            [
+              "步骤",
+              "执行操作"
+            ],
+            [
+              "预期",
+              "期望"
+            ],
+            [
+              "实测",
+              "实际"
+            ],
+            [
+              "证据",
+              "截图",
+              "执行状态"
+            ]
+          ],
+          "min_groups": 6
+        }
+      ]
+    },
+    {
+      "code": "A4",
+      "section_group": "功能测试",
+      "title": "A4 Bug 清单",
+      "max_score": 20,
+      "deliverable_patterns": [
+        "*A4*Bug*",
+        "*A4*bug*",
+        "*Bug清单*",
+        "*缺陷清单*"
+      ],
+      "criteria": [
+        {
+          "id": "A4-coverage",
+          "name": "有效缺陷、重点缺陷及记录完整性",
+          "max_score": 17,
+          "kind": "bug_coverage",
+          "required_fields": [
+            "steps",
+            "expected",
+            "actual",
+            "module",
+            "severity"
+          ],
+          "defect_ids": [
+            "BUG-03",
+            "BUG-07",
+            "BUG-09",
+            "BUG-11",
+            "BUG-12",
+            "BUG-15"
+          ],
+          "key_defect_ids": [
+            "BUG-03",
+            "BUG-07",
+            "BUG-11",
+            "BUG-12",
+            "BUG-15"
+          ]
+        },
+        {
+          "id": "A4-evidence",
+          "name": "可复查的缺陷截图",
+          "max_score": 3,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 2,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp"
+          ],
+          "concept_groups": [
+            [
+              "截图",
+              "证据",
+              "附图",
+              "png"
+            ],
+            [
+              "单号",
+              "条码",
+              "复现",
+              "查询条件",
+              "实测"
+            ]
+          ],
+          "min_groups": 1
+        }
+      ]
+    },
+    {
+      "code": "A5",
+      "section_group": "功能测试",
+      "title": "A5 测试报告",
+      "max_score": 5,
+      "deliverable_patterns": [
+        "*A5*测试报告*",
+        "*测试报告*",
+        "*软件测试记录*"
+      ],
+      "criteria": [
+        {
+          "id": "A5-environment",
+          "name": "测试范围、环境和时间",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "测试范围",
+              "测试对象",
+              "需求"
+            ],
+            [
+              "功能环境",
+              "功能实例",
+              "环境"
+            ],
+            [
+              "测试时间",
+              "开始时间",
+              "结束时间",
+              "日期"
+            ]
+          ],
+          "min_groups": 2
+        },
+        {
+          "id": "A5-cases",
+          "name": "用例执行数量和状态",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "用例总数",
+              "执行",
+              "用例统计"
+            ],
+            [
+              "通过",
+              "成功"
+            ],
+            [
+              "未通过",
+              "失败"
+            ],
+            [
+              "阻塞",
+              "未执行"
+            ]
+          ],
+          "min_groups": 3
+        },
+        {
+          "id": "A5-defects",
+          "name": "缺陷按模块和严重度汇总",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "缺陷汇总",
+              "Bug统计",
+              "缺陷数"
+            ],
+            [
+              "模块",
+              "严重度",
+              "级别"
+            ]
+          ]
+        },
+        {
+          "id": "A5-evidence",
+          "name": "关键记录与证据可追溯",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "用例编号",
+              "缺陷编号",
+              "FT-",
+              "BUG-"
+            ],
+            [
+              "证据",
+              "日志",
+              "截图"
+            ]
+          ]
+        },
+        {
+          "id": "A5-conclusion",
+          "name": "验收结论及范围限制",
+          "max_score": 1,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "测试结论",
+              "验收结论",
+              "通过",
+              "未通过"
+            ],
+            [
+              "风险",
+              "阻塞",
+              "遗留问题",
+              "待复验",
+              "验收标准"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "A7",
+      "section_group": "自动化测试",
+      "title": "A7 自动化测试报告",
+      "max_score": 15,
+      "deliverable_patterns": [
+        "*A7*自动化*",
+        "*自动化测试报告*"
+      ],
+      "criteria": [
+        {
+          "id": "A7-terms",
+          "name": "术语填空",
+          "max_score": 5,
+          "kind": "terminology",
+          "terms": [
+            {
+              "id": "A7-01",
+              "accepted": [
+                "显式等待",
+                "explicit wait",
+                "WebDriverWait"
+              ]
+            },
+            {
+              "id": "A7-02",
+              "accepted": [
+                "隐式等待",
+                "implicit wait",
+                "implicitly_wait"
+              ]
+            },
+            {
+              "id": "A7-03",
+              "accepted": [
+                "Page Object",
+                "页面对象模式",
+                "页面对象"
+              ]
+            },
+            {
+              "id": "A7-04",
+              "accepted": [
+                "数据驱动测试",
+                "数据驱动",
+                "data-driven testing"
+              ]
+            },
+            {
+              "id": "A7-05",
+              "accepted": [
+                "断言",
+                "assertion",
+                "assert"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A7-script",
+          "name": "Selenium 四题页面查询与断言",
+          "max_score": 8,
+          "kind": "script_artifact",
+          "language": "python_selenium",
+          "min_tasks": 4,
+          "required_checks": [
+            {
+              "id": "A7-T1",
+              "name": "有费用退货",
+              "concept_groups": [
+                [
+                  "FX-RETURN-FEE"
+                ],
+                [
+                  "105.00",
+                  "105"
+                ],
+                [
+                  "assert",
+                  "断言"
+                ]
+              ]
+            },
+            {
+              "id": "A7-T2",
+              "name": "零费用退货",
+              "concept_groups": [
+                [
+                  "FX-RETURN-ZERO"
+                ],
+                [
+                  "100.00",
+                  "100"
+                ],
+                [
+                  "assert",
+                  "断言"
+                ]
+              ]
+            },
+            {
+              "id": "A7-T3",
+              "name": "库存三组边界",
+              "concept_groups": [
+                [
+                  "FX-WARN-LOW"
+                ],
+                [
+                  "FX-WARN-EQ"
+                ],
+                [
+                  "FX-WARN-HIGH"
+                ],
+                [
+                  "建议入库",
+                  "lowCritical"
+                ]
+              ]
+            },
+            {
+              "id": "A7-T4",
+              "name": "结存数量与金额",
+              "concept_groups": [
+                [
+                  "FX-PRICE"
+                ],
+                [
+                  "23.40",
+                  "23.4"
+                ],
+                [
+                  "总结存",
+                  "totalStock"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A7-evidence",
+          "name": "自动化执行记录及失败截图",
+          "max_score": 2,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 1,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp"
+          ],
+          "concept_groups": [
+            [
+              "Selenium",
+              "自动化",
+              "A7"
+            ],
+            [
+              "预期",
+              "期望"
+            ],
+            [
+              "实际",
+              "失败",
+              "断言",
+              "执行结果"
+            ]
+          ],
+          "min_groups": 2
+        }
+      ]
+    },
+    {
+      "code": "A9",
+      "section_group": "性能测试",
+      "title": "A9 性能测试报告",
+      "max_score": 15,
+      "deliverable_patterns": [
+        "*A9*性能*",
+        "*性能测试报告*"
+      ],
+      "criteria": [
+        {
+          "id": "A9-terms",
+          "name": "术语填空",
+          "max_score": 5,
+          "kind": "terminology",
+          "terms": [
+            {
+              "id": "A9-01",
+              "accepted": [
+                "P95",
+                "第 95 百分位响应时间",
+                "第95百分位",
+                "95th percentile"
+              ]
+            },
+            {
+              "id": "A9-02",
+              "accepted": [
+                "吞吐量",
+                "Throughput"
+              ]
+            },
+            {
+              "id": "A9-03",
+              "accepted": [
+                "事务",
+                "Transaction"
+              ]
+            },
+            {
+              "id": "A9-04",
+              "accepted": [
+                "关联",
+                "Correlation"
+              ]
+            },
+            {
+              "id": "A9-05",
+              "accepted": [
+                "Ramp-up",
+                "Ramp up",
+                "升压时间",
+                "逐步启动时间"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A9-strategy",
+          "name": "回放、对照、负载和验收指标",
+          "max_score": 2,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "回放",
+              "1虚拟用户",
+              "3次"
+            ],
+            [
+              "FX-WARN-LOW",
+              "对照"
+            ],
+            [
+              "FX-WARN-SLOW",
+              "慢样本"
+            ],
+            [
+              "5秒",
+              "升压",
+              "ramp-up"
+            ],
+            [
+              "50样本",
+              "50个样本",
+              "每人10次"
+            ],
+            [
+              "500ms",
+              "500 ms",
+              "500毫秒"
+            ],
+            [
+              "1%",
+              "百分之一"
+            ]
+          ],
+          "min_groups": 6
+        },
+        {
+          "id": "A9-jmeter",
+          "name": "JMeter 线程组和业务断言",
+          "max_score": 2,
+          "kind": "script_artifact",
+          "language": "jmeter",
+          "min_tasks": 1,
+          "required_checks": [
+            {
+              "id": "A9-JM",
+              "name": "库存预警请求和断言",
+              "concept_groups": [
+                [
+                  "ThreadGroup",
+                  "线程组"
+                ],
+                [
+                  "findStockWarningCount"
+                ],
+                [
+                  "Assertion",
+                  "断言"
+                ],
+                [
+                  "X-Access-Token",
+                  "ERP_TOKEN"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A9-loadrunner",
+          "name": "LoadRunner 事务和响应检查",
+          "max_score": 2,
+          "kind": "script_artifact",
+          "language": "loadrunner",
+          "min_tasks": 1,
+          "required_checks": [
+            {
+              "id": "A9-LR",
+              "name": "库存预警事务",
+              "concept_groups": [
+                [
+                  "lr_start_transaction"
+                ],
+                [
+                  "lr_end_transaction"
+                ],
+                [
+                  "findStockWarningCount"
+                ],
+                [
+                  "web_reg_find",
+                  "响应检查"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A9-jmeter-evidence",
+          "name": "JMeter 配置及样本结果",
+          "max_score": 2,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 2,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp",
+            ".jtl"
+          ],
+          "concept_groups": [
+            [
+              "JMeter",
+              "聚合报告"
+            ],
+            [
+              "P95",
+              "95%"
+            ],
+            [
+              "错误率",
+              "error"
+            ],
+            [
+              "吞吐量",
+              "throughput"
+            ]
+          ],
+          "min_groups": 3
+        },
+        {
+          "id": "A9-loadrunner-evidence",
+          "name": "LoadRunner 场景及事务统计",
+          "max_score": 2,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 1,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp"
+          ],
+          "concept_groups": [
+            [
+              "LoadRunner",
+              "Controller",
+              "VuGen",
+              "Analysis"
+            ],
+            [
+              "P95",
+              "95%"
+            ],
+            [
+              "事务",
+              "stock_warning"
+            ],
+            [
+              "错误率",
+              "吞吐量",
+              "Throughput"
+            ]
+          ],
+          "min_groups": 3
+        }
+      ]
+    },
+    {
+      "code": "A11",
+      "section_group": "单元测试",
+      "title": "A11 单元测试报告",
+      "max_score": 10,
+      "deliverable_patterns": [
+        "*A11*单元*",
+        "*单元测试报告*"
+      ],
+      "criteria": [
+        {
+          "id": "A11-code",
+          "name": "结算函数与 JUnit 参数边界验证",
+          "max_score": 6,
+          "kind": "script_artifact",
+          "language": "java_junit",
+          "min_tasks": 3,
+          "required_checks": [
+            {
+              "id": "A11-rule",
+              "name": "结算函数与优惠门槛",
+              "concept_groups": [
+                [
+                  "SettlementRule",
+                  "amount"
+                ],
+                [
+                  "50000"
+                ],
+                [
+                  "Math.max",
+                  "实付归零",
+                  "不低于0"
+                ]
+              ]
+            },
+            {
+              "id": "A11-boundary",
+              "name": "非法输入与异常断言",
+              "concept_groups": [
+                [
+                  "IllegalArgumentException"
+                ],
+                [
+                  "assertThrows",
+                  "expected",
+                  "assertTrue"
+                ]
+              ]
+            },
+            {
+              "id": "A11-rounding",
+              "name": "门槛取整与优惠券",
+              "concept_groups": [
+                [
+                  "49999"
+                ],
+                [
+                  "50010"
+                ],
+                [
+                  "47508",
+                  "优惠券"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A11-data",
+          "name": "测试数据、预期和执行记录",
+          "max_score": 2,
+          "kind": "semantic_concepts",
+          "concept_groups": [
+            [
+              "数量",
+              "qty"
+            ],
+            [
+              "单价",
+              "priceCents"
+            ],
+            [
+              "券额",
+              "优惠券",
+              "discountCents"
+            ],
+            [
+              "预期",
+              "期望"
+            ],
+            [
+              "实测",
+              "实际",
+              "通过"
+            ]
+          ],
+          "min_groups": 4
+        },
+        {
+          "id": "A11-evidence",
+          "name": "JUnit 运行结果截图",
+          "max_score": 2,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 1,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp"
+          ],
+          "concept_groups": [
+            [
+              "JUnit",
+              "Eclipse"
+            ],
+            [
+              "用例数",
+              "Tests",
+              "Runs",
+              "测试数量"
+            ],
+            [
+              "失败",
+              "Failures",
+              "通过"
+            ]
+          ],
+          "min_groups": 2
+        }
+      ]
+    },
+    {
+      "code": "A13",
+      "section_group": "接口测试",
+      "title": "A13 接口测试报告",
+      "max_score": 10,
+      "deliverable_patterns": [
+        "*A13*接口*",
+        "*接口测试报告*"
+      ],
+      "criteria": [
+        {
+          "id": "A13-terms",
+          "name": "术语填空",
+          "max_score": 5,
+          "kind": "terminology",
+          "terms": [
+            {
+              "id": "A13-01",
+              "accepted": [
+                "GET"
+              ]
+            },
+            {
+              "id": "A13-02",
+              "accepted": [
+                "业务状态码",
+                "业务码",
+                "code"
+              ]
+            },
+            {
+              "id": "A13-03",
+              "accepted": [
+                "环境",
+                "环境变量",
+                "Environment"
+              ]
+            },
+            {
+              "id": "A13-04",
+              "accepted": [
+                "Cookie",
+                "HTTP Cookie"
+              ]
+            },
+            {
+              "id": "A13-05",
+              "accepted": [
+                "Tests",
+                "Post-response",
+                "Post response",
+                "测试脚本"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A13-postman",
+          "name": "Postman 四条读接口请求与断言",
+          "max_score": 3,
+          "kind": "script_artifact",
+          "language": "postman",
+          "min_tasks": 4,
+          "required_checks": [
+            {
+              "id": "A13-warning",
+              "name": "预警边界三请求",
+              "concept_groups": [
+                [
+                  "findStockWarningCount"
+                ],
+                [
+                  "FX-WARN-LOW"
+                ],
+                [
+                  "FX-WARN-EQ"
+                ],
+                [
+                  "FX-WARN-HIGH"
+                ],
+                [
+                  "lowCritical",
+                  "建议入库量"
+                ]
+              ]
+            },
+            {
+              "id": "A13-stock",
+              "name": "结存汇总请求",
+              "concept_groups": [
+                [
+                  "getInOutStockCountMoney"
+                ],
+                [
+                  "FX-PRICE"
+                ],
+                [
+                  "totalStock"
+                ],
+                [
+                  "totalCount"
+                ]
+              ]
+            },
+            {
+              "id": "A13-response",
+              "name": "HTTP 与业务状态断言",
+              "concept_groups": [
+                [
+                  "pm.test",
+                  "断言"
+                ],
+                [
+                  "HTTP 200",
+                  "response.to.have.status"
+                ],
+                [
+                  "code",
+                  "业务状态码"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A13-evidence",
+          "name": "请求、响应及断言结果截图",
+          "max_score": 2,
+          "kind": "evidence_artifact",
+          "min_evidence_files": 1,
+          "file_extensions": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".webp"
+          ],
+          "concept_groups": [
+            [
+              "Postman",
+              "Test Results",
+              "A13"
+            ],
+            [
+              "响应",
+              "response",
+              "断言"
+            ],
+            [
+              "预期",
+              "实际",
+              "失败",
+              "通过"
+            ]
+          ],
+          "min_groups": 2
+        }
+      ]
+    },
+    {
+      "code": "PROF",
+      "section_group": "职业素养",
+      "title": "答卷交付规范",
+      "max_score": 5,
+      "deliverable_patterns": [],
+      "criteria": [
+        {
+          "id": "PROF-naming",
+          "name": "文件命名",
+          "max_score": 1,
+          "kind": "professionalism_naming"
+        },
+        {
+          "id": "PROF-template",
+          "name": "模板结构",
+          "max_score": 2,
+          "kind": "professionalism_template"
+        },
+        {
+          "id": "PROF-references",
+          "name": "截图和脚本引用可查",
+          "max_score": 2,
+          "kind": "professionalism_references"
+        }
+      ]
+    }
+  ]
+}

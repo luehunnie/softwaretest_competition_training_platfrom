@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v01",
+  "version_name": "基础联调",
+  "defect_ids": [
+    "BUG-01",
+    "BUG-02",
+    "BUG-03",
+    "BUG-04",
+    "BUG-05",
+    "BUG-06",
+    "BUG-07"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "purchase01",
+      "displayName": "训练显示占位"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-COOP",
+      "loginName": "sales02",
+      "from": "1",
+      "to": "0"
+    },
+    "purchaseReturnFee": "subtract",
+    "stockTotalRound": true,
+    "incomeAmountShift": true,
+    "expenseAmountRound": false
+  },
+  "backend_flags": {
+    "warningMode": "include_equal_low",
+    "slowSampleDelayMs": 700
+  }
+}

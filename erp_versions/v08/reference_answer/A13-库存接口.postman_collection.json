@@ -1,0 +1,253 @@
+{
+  "info": {
+    "name": "A13 库存接口答案 · v08",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-Access-Token",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{erp_token}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"HTTP 200，业务状态为 200\", () => {",
+          "    pm.response.to.have.status(200);",
+          "    pm.expect(pm.response.json().code).to.equal(200);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 低于下限",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"预警条数与明细符合 A1\", () => {",
+              "    const { total, rows } = pm.response.json().data;",
+              "    pm.expect(total).to.equal(1);",
+              "    pm.expect(rows).to.have.lengthOf(1);",
+              "    pm.expect(rows[0]).to.include({",
+              "        barCode: \"FX-WARN-LOW\", currentNumber: 9, lowSafeStock: 10, lowCritical: 1",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-LOW&depotId=14&mpList=",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "depotItem",
+            "findStockWarningCount"
+          ],
+          "query": [
+            {
+              "key": "currentPage",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            },
+            {
+              "key": "materialParam",
+              "value": "FX-WARN-LOW"
+            },
+            {
+              "key": "depotId",
+              "value": "14"
+            },
+            {
+              "key": "mpList",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 等于下限",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"预警条数与明细符合 A1\", () => {",
+              "    const { total, rows } = pm.response.json().data;",
+              "    pm.expect(total).to.equal(0);",
+              "    pm.expect(rows).to.have.lengthOf(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-EQ&depotId=14&mpList=",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "depotItem",
+            "findStockWarningCount"
+          ],
+          "query": [
+            {
+              "key": "currentPage",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            },
+            {
+              "key": "materialParam",
+              "value": "FX-WARN-EQ"
+            },
+            {
+              "key": "depotId",
+              "value": "14"
+            },
+            {
+              "key": "mpList",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 高于下限",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"预警条数与明细符合 A1\", () => {",
+              "    const { total, rows } = pm.response.json().data;",
+              "    pm.expect(total).to.equal(0);",
+              "    pm.expect(rows).to.have.lengthOf(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-HIGH&depotId=14&mpList=",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "depotItem",
+            "findStockWarningCount"
+          ],
+          "query": [
+            {
+              "key": "currentPage",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            },
+            {
+              "key": "materialParam",
+              "value": "FX-WARN-HIGH"
+            },
+            {
+              "key": "depotId",
+              "value": "14"
+            },
+            {
+              "key": "mpList",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 结存金额",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"结存数量与金额符合 A1\", () => {",
+              "    const { totalStock, totalCount } = pm.response.json().data;",
+              "    pm.expect(totalStock).to.equal(3);",
+              "    pm.expect(totalCount).to.equal(23.40);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/depotItem/getInOutStockCountMoney?depotIds=14&endTime=2026-11-25&materialParam=FX-PRICE",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "depotItem",
+            "getInOutStockCountMoney"
+          ],
+          "query": [
+            {
+              "key": "depotIds",
+              "value": "14"
+            },
+            {
+              "key": "endTime",
+              "value": "2026-11-25"
+            },
+            {
+              "key": "materialParam",
+              "value": "FX-PRICE"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

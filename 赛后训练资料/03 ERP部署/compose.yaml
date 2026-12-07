@@ -23,7 +23,7 @@ services:
     image: redis:6.2-alpine
     restart: unless-stopped
   api:
-    image: erp-training-api:local
+    image: erp-training-api:versions
     build:
       context: .
       dockerfile: 构建/后端.Dockerfile
@@ -35,8 +35,11 @@ services:
       SPRING_REDIS_PASSWORD: ''
       TZ: Asia/Shanghai
       ERP_TRAINING_PERFORMANCE: ${ERP_TRAINING_PERFORMANCE:-false}
+      ERP_TRAINING_VERSION: ${ERP_TRAINING_VERSION:-v01}
+    volumes:
+      - ../../erp_versions:/opt/erp_versions:ro
     depends_on:
-      db:
+      reset:
         condition: service_healthy
       cache:
         condition: service_started
@@ -56,7 +59,7 @@ services:
       retries: 12
     restart: unless-stopped
   web:
-    image: erp-training-web:local
+    image: erp-training-web:versions
     build:
       context: .
       dockerfile: 构建/前端.Dockerfile
@@ -67,7 +70,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
   reset:
-    image: erp-training-reset:local
+    image: erp-training-reset:versions
     build:
       context: .
       dockerfile: 构建/重置.Dockerfile
@@ -75,8 +78,17 @@ services:
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?先运行启动脚本}
       ERP_RESET_KEY: ${ERP_RESET_KEY:?先运行启动脚本}
       ERP_TRAINING_PERFORMANCE: ${ERP_TRAINING_PERFORMANCE:-false}
+      ERP_TRAINING_VERSION: ${ERP_TRAINING_VERSION:-v01}
+    volumes:
+      - ../../erp_versions:/opt/reset/erp_versions:ro
     ports:
       - '127.0.0.1:${ERP_RESET_PORT:-8080}:8080'
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/status', timeout=3).close()"]
+      start_period: 30s
+      interval: 5s
+      timeout: 4s
+      retries: 12
     depends_on:
       db:
         condition: service_healthy

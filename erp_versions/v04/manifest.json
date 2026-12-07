@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v04",
+  "version_name": "采购与销售",
+  "defect_ids": [
+    "BUG-01",
+    "BUG-07",
+    "BUG-08",
+    "BUG-11",
+    "BUG-15"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "saleslead",
+      "displayName": "销售专员"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-CTRL",
+      "loginName": "sales02",
+      "from": "1",
+      "to": "9"
+    },
+    "purchaseReturnFee": "subtract",
+    "stockTotalRound": false,
+    "incomeAmountShift": false,
+    "expenseAmountRound": false
+  },
+  "backend_flags": {
+    "warningMode": "warn_within_safe_range",
+    "slowSampleDelayMs": 800
+  }
+}

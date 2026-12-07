@@ -289,8 +289,11 @@
           { title: '退款优惠', dataIndex: 'discountMoney',width:80},
           { title: '其它费用', dataIndex: 'otherMoney',width:80},
           { title: '待退金额', dataIndex: 'needBackMoney',width:80,
-            customRender:function (text,record,index) {
-              let needBackMoney = record.discountLastMoney - record.otherMoney
+            customRender: (text, record) => {
+              const feeMode = this.$store.state.trainingFlags.purchaseReturnFee
+              const fee = Number(record.otherMoney)
+              const appliedFee = feeMode === 'subtract' ? -fee : feeMode === 'ignore' ? 0 : fee
+              const needBackMoney = Number(record.discountLastMoney) + appliedFee
               return needBackMoney? needBackMoney.toFixed(2):0
             }
           },

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "version_id": "v06",
+  "version_name": "应退与应收",
+  "defect_ids": [
+    "BUG-02",
+    "BUG-06",
+    "BUG-07",
+    "BUG-09",
+    "BUG-11",
+    "BUG-13"
+  ],
+  "frontend_flags": {
+    "welcomeName": {
+      "loginName": "fin01",
+      "displayName": "fin01"
+    },
+    "salesOrderStatus": {
+      "billNo": "TR-SALES-CTRL",
+      "loginName": "sales02",
+      "from": "1",
+      "to": "9"
+    },
+    "purchaseReturnFee": "ignore",
+    "stockTotalRound": false,
+    "incomeAmountShift": true,
+    "expenseAmountRound": false
+  },
+  "backend_flags": {
+    "warningMode": "include_equal_low",
+    "slowSampleDelayMs": 700
+  }
+}

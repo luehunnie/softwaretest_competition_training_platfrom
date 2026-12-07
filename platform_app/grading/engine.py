@@ -6,6 +6,7 @@ from pathlib import Path
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
+from olefile.olefile import OleFileError
 from xlrd import XLRDError
 
 from .artifacts import inspect_jmeter, inspect_jtl, inspect_junit, inspect_loadrunner, inspect_postman, inspect_selenium
@@ -24,7 +25,9 @@ _GRADE_TIERS = (
     {"min_exclusive": 100, "label": "超满分"},
 )
 _SECTION_CODE = re.compile(r"(?<![a-z0-9])a(?:11|13|[234579])(?![a-z0-9])")
-_FORMAT_ERRORS = (ValueError, ParseError, BadZipFile, XLRDError, struct.error, KeyError, IndexError, AttributeError)
+_FORMAT_ERRORS = (
+    ValueError, ParseError, BadZipFile, OleFileError, XLRDError, struct.error, KeyError, IndexError, AttributeError,
+)
 
 
 class Submission:

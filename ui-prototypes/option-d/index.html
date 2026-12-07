@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>方案 D · 清简考卷主线流 — 软件测试竞赛训练平台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Slim Top Bar -->
+  <header class="slim-bar">
+    <div class="slim-inner">
+      <div class="slim-brand">
+        <img src="../../assets/brand/bailie-emblem.svg" alt="北京培黎职业学院校徽">
+        <strong>培黎软件测试训练</strong>
+        <a href="../index.html">← 方案总览</a>
+      </div>
+
+      <nav class="slim-nav" aria-label="考卷主线阶段切换">
+        <button class="slim-tab is-active" type="button" data-nav-view="setup">1. 环境就绪</button>
+        <button class="slim-tab" type="button" data-nav-view="exam">2. 考场主线</button>
+        <button class="slim-tab" type="button" data-nav-view="score">3. 成绩单</button>
+        <button class="slim-tab" type="button" data-nav-view="review">4. 对照复盘</button>
+      </nav>
+
+      <div class="slim-right">
+        <span class="mini-clock" id="d-mini-clock" data-clock>03:42:18</span>
+        <button class="drawer-trigger" type="button" id="btn-drawer-toggle">环境清单与重置 ▸</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Centered Single-Focus Exam Sheet -->
+  <main class="stage">
+    <!-- ==================== 视图 1：环境配置与开考就绪 ==================== -->
+    <section class="view-panel is-active" data-view="setup" aria-label="视图1：环境配置与开考就绪">
+      <article class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="kicker">STAGE 01 · PRE-EXAM READINESS</p>
+            <h1>环境配置与开考就绪</h1>
+            <p>双击 <span class="mono">start.cmd</span> 后自动校验本机工具链并复位双测试机，准备就绪后即可离线开考。</p>
+          </div>
+          <img class="sheet-seal" src="../../assets/brand/bailie-motto.svg" alt="校训：手脑并用 创造分析">
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>本轮抽中版本与目录初始化</h2>
+            <div class="mode-toggle" role="group" aria-label="切换就绪态演示">
+              <button type="button" class="is-active" data-env-mode="ready">就绪态</button>
+              <button type="button" data-env-mode="blocked">未就绪态</button>
+            </div>
+          </div>
+          <div class="meta-strip">
+            <div class="meta-cell">
+              <span>随机抽中 ERP 版本</span>
+              <strong class="mono">ERP v03</strong>
+              <small>第 4 轮 · 双机已复位初始态</small>
+            </div>
+            <div class="meta-cell">
+              <span>原始素材目录（已刷新）</span>
+              <strong style="font-size:14px;">materials\round-04</strong>
+              <small class="mono">C:\ERP-Training\materials\round-04</small>
+            </div>
+            <div class="meta-cell">
+              <span>本轮提交目录（已清空）</span>
+              <strong style="font-size:14px;">submission\round-04</strong>
+              <small class="mono">C:\ERP-Training\submission\round-04</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>11 项工具与双测试机环境检测</h2>
+            <span>开考后无需互联网，仅使用本机网络</span>
+          </div>
+          <ul class="check-list">
+            <li><div class="check-name"><strong>Chrome</strong><span>Enterprise x64 132.0 · ChromeDriver 匹配</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>Temurin JDK 21</strong><span>21.0.5+11 · JAVA_HOME 已生效</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>Python 3.13 + Selenium / ddt</strong><span>3.13.2 · Selenium 4.27 · ddt 1.7.2</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>PyCharm</strong><span>2024.3 统一版 · 已绑定 .venv 解释器</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>Eclipse</strong><span>2026-09-R · tools\eclipse\eclipse.exe</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>JMeter 5.6.3</strong><span>tools\apache-jmeter-5.6.3\bin\jmeter.bat</span></div><span class="chip chip-ok" id="d-jmeter-chip">已就绪</span></li>
+            <li><div class="check-name"><strong>JUnit 4</strong><span>junit-4.13.2.jar · hamcrest 1.3</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>Postman</strong><span>Desktop 11.22 · 离线集合就绪</span></div><span class="chip chip-ok">已就绪</span></li>
+            <li><div class="check-name"><strong>Docker</strong><span>Engine 27.4 + Compose v2 + BuildKit</span></div><span class="chip chip-ok">运行中</span></li>
+            <li><div class="check-name"><strong>功能测试机</strong><span>http://127.0.0.1:13000/healthz → 1</span></div><span class="chip chip-ok">200 OK</span></li>
+            <li><div class="check-name"><strong>性能测试机</strong><span>http://127.0.0.1:13001/healthz → 1（仅性能测试）</span></div><span class="chip chip-warn" id="d-perf-chip">200 OK · 仅性能</span></li>
+          </ul>
+        </div>
+
+        <div class="cta-footer">
+          <div class="cta-hint" id="d-cta-hint">全部 11 项环境与双机复位已就绪，可以开始第 4 轮考试。</div>
+          <div style="display:flex;gap:10px;flex-shrink:0;">
+            <button class="btn" type="button" id="btn-config-env">配置环境</button>
+            <button class="btn btn-primary" type="button" id="btn-start-exam">考试开始</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== 视图 2：训练考场工作台 ==================== -->
+    <section class="view-panel" data-view="exam" aria-label="视图2：训练考场工作台">
+      <article class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="kicker">STAGE 02 · ACTIVE EXAM SESSION · ERP v03</p>
+            <h1>第 4 轮训练考场</h1>
+            <p>页面收敛为单一主线：专注计时、读写本轮两个工作目录与最终交卷；账号与重置指南随时点击右上角抽屉查阅。</p>
+          </div>
+          <span class="chip chip-navy">单据基准日 2026-11-25</span>
+        </div>
+
+        <div class="section-block">
+          <div class="clock-stage" id="d-clock-stage">
+            <span class="chip chip-ok" id="d-clock-status">4 小时倒计时进行中</span>
+            <div class="digits" data-clock>03:42:18</div>
+            <div style="display:flex;justify-content:center;gap:12px;">
+              <button class="btn" type="button" data-toggle-timer>暂停计时</button>
+              <button class="btn btn-danger" type="button" data-open-submit>交卷并判分</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>本轮工作目录</h2>
+            <span>两人分工材料统一保存至提交目录</span>
+          </div>
+          <div class="dir-line">
+            <div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">原始素材目录（任务书 A1/A6/A8/A10/A12 与 8 份模板）</div>
+              <div class="mono" style="font-size:13.5px;font-weight:600;margin-top:2px;">C:\ERP-Training\materials\round-04</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-shrink:0;">
+              <button class="btn btn-sm" type="button" data-copy="C:\ERP-Training\materials\round-04">复制路径</button>
+              <button class="btn btn-sm" type="button" data-copy="打开 C:\ERP-Training\materials\round-04">打开目录</button>
+            </div>
+          </div>
+          <div class="dir-line">
+            <div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">本轮提交目录（交卷按原文件名和目录结构归档）</div>
+              <div class="mono" style="font-size:13.5px;font-weight:600;margin-top:2px;">C:\ERP-Training\submission\round-04</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-shrink:0;">
+              <button class="btn btn-sm" type="button" data-copy="C:\ERP-Training\submission\round-04">复制路径</button>
+              <button class="btn btn-sm" type="button" data-copy="打开 C:\ERP-Training\submission\round-04">打开目录</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>测试机地址与 11 账号环境清单</h2>
+            <span>功能机 :13000 · 性能机 :13001（仅用于性能测试）</span>
+          </div>
+          <div class="drawer-callout">
+            <div>
+              <strong style="color:var(--warn);">⚠ 性能测试机 http://127.0.0.1:13001/ 仅用于性能测试</strong>
+              <p>功能测试请访问 http://127.0.0.1:13000/。点击右侧按钮展开抽屉，即可速查全部 11 个训练账号（密码 Training!2026）与 ERP 故障重置步骤（8080 / 8081）。</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" data-open-drawer style="flex-shrink:0;">展开环境清单抽屉 ▸</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== 视图 3：成绩单与评分明细 ==================== -->
+    <section class="view-panel" data-view="score" aria-label="视图3：成绩单与评分明细">
+      <article class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="kicker">STAGE 03 · ASSESSMENT TRANSCRIPT</p>
+            <h1>第 4 轮实训成绩单（ERP v03）</h1>
+            <p>交卷时间 2026-12-07 14:15 · 依据 ERP v03 评分表自动判分，支持复盘补记额外分实时升档。</p>
+          </div>
+          <img class="sheet-seal" src="../../assets/brand/bailie-motto.svg" alt="校训：手脑并用 创造分析">
+        </div>
+
+        <div class="section-block">
+          <div class="score-banner">
+            <div class="score-main">
+              <span class="num mono" data-total-score>89</span>
+              <span class="score-grade" data-grade-label>良好</span>
+            </div>
+            <div style="display:flex;gap:24px;text-align:right;">
+              <div>
+                <div style="font-size:12px;color:var(--ink-muted);">基础分（满分 100）</div>
+                <strong class="mono" style="font-size:22px;color:var(--ink);">86</strong>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--ink-muted);">额外分</div>
+                <strong class="mono" style="font-size:22px;color:var(--pine);">+<span data-extra-score>3</span></strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="tier-track" aria-label="成绩五档阶梯">
+            <div class="tier-node" data-tier="weak"><strong>待加强</strong><span>&lt; 60</span></div>
+            <div class="tier-node" data-tier="pass"><strong>达标</strong><span>60–79</span></div>
+            <div class="tier-node is-current" data-tier="good"><strong>良好</strong><span>80–89</span></div>
+            <div class="tier-node" data-tier="excellent"><strong>优秀</strong><span>90–100</span></div>
+            <div class="tier-node" data-tier="super"><strong>超满分</strong><span>&gt; 100</span></div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>9 项基础评分明细</h2>
+            <span class="chip chip-err">1 项缺交：A13 接口测试报告（0 分）</span>
+          </div>
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>部分</th><th>交付项</th><th>得分 / 满分</th><th>状态</th><th>评分依据</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>功能测试</td><td><strong>A2 测试计划</strong></td><td class="mono"><b>5</b> / 5</td><td><span class="chip chip-ok">满分</span></td><td>范围、分工、策略、进度与风险完整</td></tr>
+              <tr><td>功能测试</td><td><strong>A3 测试用例</strong></td><td class="mono"><b>14</b> / 15</td><td><span class="chip chip-navy">已评</span></td><td>重点用例覆盖完整，1 条边界表述略简</td></tr>
+              <tr><td>功能测试</td><td><strong>A4 Bug 清单</strong></td><td class="mono"><b>18</b> / 20</td><td><span class="chip chip-navy">已评</span></td><td>命中 9/10 v03 重点缺陷，步骤与截图规范</td></tr>
+              <tr><td>功能测试</td><td><strong>A5 测试报告</strong></td><td class="mono"><b>5</b> / 5</td><td><span class="chip chip-ok">满分</span></td><td>回顾、统计汇总与测试结论一致</td></tr>
+              <tr><td>自动化测试</td><td><strong>A7 自动化测试报告</strong></td><td class="mono"><b>14</b> / 15</td><td><span class="chip chip-navy">已评</span></td><td>术语题与 4 题 Selenium 通过，日志略简</td></tr>
+              <tr><td>性能测试</td><td><strong>A9 性能测试报告</strong></td><td class="mono"><b>15</b> / 15</td><td><span class="chip chip-ok">满分</span></td><td>JMeter 5.6.3 与 LoadRunner 证据齐全</td></tr>
+              <tr><td>单元测试</td><td><strong>A11 单元测试报告</strong></td><td class="mono"><b>10</b> / 10</td><td><span class="chip chip-ok">满分</span></td><td>源码、测试数据、JUnit 4 及截图齐全</td></tr>
+              <tr class="is-missing">
+                <td>接口测试</td>
+                <td><strong style="color:var(--err);">A13 接口测试报告</strong></td>
+                <td class="mono"><b style="color:var(--err);">0</b> / 10</td>
+                <td><span class="chip chip-err">缺交 · 0 分</span></td>
+                <td style="color:var(--err);">提交目录未检出 A13 报告及 Postman 导出文件</td>
+              </tr>
+              <tr><td>职业素养</td><td><strong>答卷交付规范</strong></td><td class="mono"><b>5</b> / 5</td><td><span class="chip chip-ok">满分</span></td><td>文件命名 1/1 · 模板结构 2/2 · 引用证据 2/2</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>额外分明细（自动核验 / 复盘核验）</h2>
+            <span>每项独立有效缺陷 +1 分</span>
+          </div>
+          <div class="bonus-row is-verified">
+            <div>
+              <strong class="mono">#EX-01 · TR-SALES-COOP 销售订单并发编辑覆盖</strong>
+              <div style="font-size:12.5px;color:var(--ink-mid);">sales01 / sales02 并发操作触发状态覆盖，已自动核验通过。</div>
+            </div>
+            <span class="chip chip-ok">自动核验 · +1 分</span>
+          </div>
+          <div class="bonus-row is-verified">
+            <div>
+              <strong class="mono">#EX-02 · TR-FIN-IN 收入金额小数精度差异</strong>
+              <div style="font-size:12.5px;color:var(--ink-mid);">列表与详情页金额格式不一致，已自动核验通过。</div>
+            </div>
+            <span class="chip chip-ok">自动核验 · +1 分</span>
+          </div>
+          <div class="bonus-row is-verified">
+            <div>
+              <strong class="mono">#EX-03 · FX-RETURN-ZERO 退货重置状态未回滚</strong>
+              <div style="font-size:12.5px;color:var(--ink-mid);">复盘环境复现确认有效，已补记额外分。</div>
+            </div>
+            <span class="chip chip-navy">复盘核验 · +1 分</span>
+          </div>
+          <div class="bonus-row is-pending" data-ex4-row>
+            <div>
+              <strong class="mono">#EX-04 · TR-TRANSFER 跨仓调拨负库存未拦截</strong>
+              <div style="font-size:12.5px;color:var(--ink-mid);margin-bottom:8px;">参考答案之外候选缺陷：确认有效后额外分由 3 增至 4，总分升至 90 分（优秀）。</div>
+              <button class="btn btn-pine btn-sm" type="button" data-ex4-btn>复盘确认有效（+1 分 → 90 分优秀）</button>
+            </div>
+            <span class="chip chip-warn" data-ex4-chip>待核验</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== 视图 4：历史轮次与对照复盘 ==================== -->
+    <section class="view-panel" data-view="review" aria-label="视图4：历史轮次与对照复盘">
+      <article class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="kicker">STAGE 04 · HISTORY &amp; CODE REVIEW</p>
+            <h1>历史轮次与对照复盘</h1>
+            <p id="d-round-desc">第 4 轮（当前）· ERP v03 · 2026-12-07 14:15 · 缺交 A13 接口测试报告</p>
+          </div>
+          <span class="chip chip-navy">保留原文件名与目录结构</span>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>选择本地历史轮次</h2>
+            <span>各轮答卷独立留档，换版后仍对应原版本参考答案</span>
+          </div>
+          <div class="round-pills">
+            <button class="round-pill-btn is-active" type="button" data-round-key="r4">第 4 轮 · ERP v03（<span data-total-score>89</span> 分 · <span data-grade-label>良好</span>）</button>
+            <button class="round-pill-btn" type="button" data-round-key="r3">第 3 轮 · ERP v07（93 分 · 优秀）</button>
+            <button class="round-pill-btn" type="button" data-round-key="r2">第 2 轮 · ERP v01（78 分 · 达标）</button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>答卷原目录树与参考答案对照</h2>
+            <span>点击文件切换对照内容</span>
+          </div>
+          <div class="file-strip">
+            <button class="file-chip is-selected" type="button" data-file-key="bug">08-A4-Bug清单.xls</button>
+            <button class="file-chip" type="button" data-file-key="py">scripts/A7_页面查询.py</button>
+            <button class="file-chip" type="button" data-file-key="java">unit/SettlementRuleTest.java</button>
+            <button class="file-chip" type="button" data-file-key="plan">08-A2-测试计划.doc</button>
+            <button class="file-chip" type="button" data-file-key="jmx">perf/A9-库存预警.jmx</button>
+            <span class="file-chip is-missing">08-A13-接口测试报告.doc（缺交）</span>
+          </div>
+
+          <div class="diff-pair">
+            <div class="diff-box">
+              <div class="diff-box-head" id="d-diff-s-head">08-A4-Bug清单.xls（交卷原件节选）</div>
+              <pre id="d-diff-s-code"></pre>
+            </div>
+            <div class="diff-box">
+              <div class="diff-box-head" id="d-diff-r-head">ERP v03 参考答案 · 缺陷对照</div>
+              <pre id="d-diff-r-code"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>额外缺陷复盘确认</h2>
+            <span>实时联动成绩预览：<strong class="mono" data-total-score>89</strong> 分 · <strong data-grade-label>良好</strong></span>
+          </div>
+          <div class="bonus-row is-pending" data-ex4-row>
+            <div>
+              <strong class="mono">#EX-04 · TR-TRANSFER 跨仓调拨负库存未拦截</strong>
+              <div style="font-size:12.5px;color:var(--ink-mid);margin-bottom:8px;">使用 stocklead 提交 4 件跨仓调拨超出源仓余量仍允许审核。亲自复现后点击确认补记 +1 分：</div>
+              <button class="btn btn-pine btn-sm" type="button" data-ex4-btn>复盘确认有效（+1 分 → 90 分优秀）</button>
+            </div>
+            <span class="chip chip-warn" data-ex4-chip>待核验</span>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">
+            <h2>重跑程序核验</h2>
+            <button class="btn btn-primary btn-sm" type="button" id="btn-rerun-d">重跑 A7 / A11 核验</button>
+          </div>
+          <pre class="run-log" id="d-run-log">[14:16:02] py -3.13 scripts\A7_页面查询.py --base http://127.0.0.1:13000
+  ok  test_01_refund_with_fee (105.00)
+  ok  test_02_refund_without_fee (100.00)
+  ok  test_03_stock_threshold (FX-WARN-LOW=1)
+  ok  test_04_stock_value (23.40) — 4 tests passed in 18.4s
+[14:16:22] java -cp junit-4.13.2.jar;unit org.junit.runner.JUnitCore SettlementRuleTest
+  ok  OK (3 tests, 0 failures) — 与自动判分结果一致</pre>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Right Slide-Over Drawer: Full Environment List, 11 Accounts & Reset Guide -->
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+  <aside class="env-drawer" id="env-drawer" aria-label="环境清单、11 训练账号与 ERP 故障重置抽屉">
+    <div class="drawer-head">
+      <h2>环境清单 · 11 账号与故障重置</h2>
+      <button class="btn btn-sm" type="button" id="btn-drawer-close">收起 ✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-node">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong>功能测试机（主测环境）</strong>
+          <span class="chip chip-ok">200 OK</span>
+        </div>
+        <div class="mono" style="font-weight:700;color:var(--navy);">http://127.0.0.1:13000/</div>
+        <div style="font-size:12px;color:var(--ink-mid);margin-top:4px;">功能、自动化与接口测试（接口基地址 <span class="mono">/jshERP-boot</span>，单据基准日 <span class="mono">2026-11-25</span>）。</div>
+      </div>
+
+      <div class="drawer-node is-perf">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="color:var(--warn);">性能测试机（独立压测）</strong>
+          <span class="chip chip-warn">仅用于性能测试</span>
+        </div>
+        <div class="mono" style="font-weight:700;color:var(--warn);">http://127.0.0.1:13001/</div>
+        <div style="font-size:12px;color:var(--warn);font-weight:600;margin-top:4px;">⚠ 严禁用于功能测试操作！本实例仅限 JMeter / LoadRunner 压力与并发测试。</div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>全部 11 个训练账号</strong>
+          <span class="chip chip-navy">密码：Training!2026</span>
+        </div>
+        <div class="drawer-acct"><div><strong class="mono">trainingadmin</strong> <span style="color:var(--ink-muted);">系统管理员 · 训练中心</span></div><button class="btn btn-sm" type="button" data-copy="trainingadmin">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">purchaselead</strong> <span style="color:var(--ink-muted);">采购主管 · 采购部</span></div><button class="btn btn-sm" type="button" data-copy="purchaselead">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">purchase01</strong> <span style="color:var(--ink-muted);">采购专员甲 · 采购部</span></div><button class="btn btn-sm" type="button" data-copy="purchase01">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">purchase02</strong> <span style="color:var(--ink-muted);">采购专员乙 · 采购部</span></div><button class="btn btn-sm" type="button" data-copy="purchase02">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">saleslead</strong> <span style="color:var(--ink-muted);">销售主管 · 销售部</span></div><button class="btn btn-sm" type="button" data-copy="saleslead">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">sales01</strong> <span style="color:var(--ink-muted);">销售专员甲 · 销售部</span></div><button class="btn btn-sm" type="button" data-copy="sales01">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">sales02</strong> <span style="color:var(--ink-muted);">销售专员乙 · 销售部</span></div><button class="btn btn-sm" type="button" data-copy="sales02">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">stocklead</strong> <span style="color:var(--ink-muted);">仓库主管 · 仓库部</span></div><button class="btn btn-sm" type="button" data-copy="stocklead">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">stock01</strong> <span style="color:var(--ink-muted);">仓库专员 · 仓库部</span></div><button class="btn btn-sm" type="button" data-copy="stock01">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">finlead</strong> <span style="color:var(--ink-muted);">财务主管 · 财务部</span></div><button class="btn btn-sm" type="button" data-copy="finlead">复制</button></div>
+        <div class="drawer-acct"><div><strong class="mono">fin01</strong> <span style="color:var(--ink-muted);">财务专员 · 财务部</span></div><button class="btn btn-sm" type="button" data-copy="fin01">复制</button></div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:14px;">
+        <strong style="display:block;margin-bottom:8px;">ERP 故障重置步骤与恢复地址</strong>
+        <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-mid);display:flex;flex-direction:column;gap:6px;">
+          <li>暂停故障实例上的页面或脚本测试。</li>
+          <li>本机打开重置地址：功能机 <span class="mono">http://127.0.0.1:8080/</span>，性能机 <span class="mono">http://127.0.0.1:8081/</span>。</li>
+          <li>输入 <span class="mono">.训练密钥.env</span> 中的 <span class="mono">ERP_RESET_KEY</span> 并勾选提交，系统将重导样本并注销全部旧会话。</li>
+          <li>确认恢复地址 <span class="mono">http://127.0.0.1:13000/healthz</span>（或 <span class="mono">13001/healthz</span>）返回 <span class="mono">1</span> 后重新登录。</li>
+        </ol>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 交卷二次确认弹窗 -->
+  <div class="modal-backdrop" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="d-modal-title">
+    <div class="modal-sheet">
+      <h3 id="d-modal-title" style="margin:0 0 8px;font-size:18px;color:var(--navy);">确认交卷并开始自动判分？</h3>
+      <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-mid);">
+        平台将按原文件名和目录结构保存 <span class="mono">C:\ERP-Training\submission\round-04</span>，并基于 ERP v03 标准计算成绩。
+      </p>
+      <div style="background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--warn);margin-bottom:18px;">
+        <strong>预检提醒：</strong>当前已检出 7 项交付与源程序，<strong>缺少 A13 接口测试报告</strong>，直接交卷 A13 将计 0 分并标注缺交。
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn" type="button" id="btn-cancel-submit">取消，继续训练</button>
+        <button class="btn btn-danger" type="button" id="btn-confirm-submit">确认交卷</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v08",
-  "version_name": "单据与结存",
+  "version_name": "展会物资联运",
   "defect_ids": [
     "BUG-03",
     "BUG-07",
@@ -16,7 +16,7 @@
       "displayName": "销售专员"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V08-SALES-COOP",
       "loginName": "sales01",
       "from": "0",
       "to": "1"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "ignore",
     "stockTotalRound": true,
     "incomeAmountShift": false,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "V08-RETURN-FEE",
+    "stockTotalCode": "V08-PRICE",
+    "incomeBillNo": "V08-FIN-IN",
+    "expenseBillNo": "V08-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "extra_low_quantity",
-    "slowSampleDelayMs": 800
-  }
+    "slowSampleDelayMs": 800,
+    "warningLowCode": "V08-WARN-LOW",
+    "warningEqCode": "V08-WARN-EQ",
+    "warningHighCode": "V08-WARN-HIGH",
+    "slowSampleCode": "V08-WARN-SLOW"
+  },
+  "business_date": "2026-05-13",
+  "scenario": "展会物料在两个仓库流转，现场组需保留出入库与移交前后的数量。"
 }

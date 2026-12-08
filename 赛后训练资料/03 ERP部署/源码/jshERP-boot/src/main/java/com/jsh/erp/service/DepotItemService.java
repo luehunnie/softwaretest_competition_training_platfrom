@@ -400,6 +400,10 @@ public class DepotItemService {
             //校验多行明细当中是否存在重复的序列号
             checkSerialNumberRepeatWithCurrent(rowArr);
             List<DepotItem> depotItemList = new ArrayList<>();
+            Map<List<Object>, BigDecimal> outbound = new HashMap<>();
+            boolean checkOutbound = BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())
+                    && !systemConfigService.getMinusStockFlag()
+                    && checksOutboundStock(depotHead.getSubType(), systemConfigService.getInOutManageFlag());
             for (int i = 0; i < rowArr.size(); i++) {
                 DepotItem depotItem = new DepotItem();
                 JSONObject rowObj = JSONObject.parseObject(rowArr.getString(i));
@@ -637,36 +641,10 @@ public class DepotItemService {
                 }
                 //出库时判断库存是否充足
                 if(BusinessConstants.DEPOTHEAD_TYPE_OUT.equals(depotHead.getType())){
-                    String stockMsg = material.getName() + "-" + barCode;
-                    BigDecimal stock = getCurrentStockByParam(depotItem.getDepotId(),depotItem.getMaterialId());
-                    if(StringUtil.isNotEmpty(depotItem.getSku())) {
-                        //对于sku商品要换个方式计算库存
-                        stock = getSkuStockByParam(depotItem.getDepotId(),depotItem.getMaterialExtendId(),null,null);
-                    }
-                    if(StringUtil.isNotEmpty(depotItem.getBatchNumber())) {
-                        //对于批次商品要换个方式计算库存
-                        stock = getOneBatchNumberStock(depotItem.getDepotId(), barCode, depotItem.getBatchNumber());
-                        stockMsg += "-批号" + depotItem.getBatchNumber();
-                    }
-                    BigDecimal thisRealNumber = depotItem.getBasicNumber()==null?BigDecimal.ZERO:depotItem.getBasicNumber();
-                    if(StringUtil.isNotEmpty(depotItem.getBatchNumber())) {
-                        //对于批次商品，直接使用当前填写的数量
-                        thisRealNumber = depotItem.getOperNumber()==null?BigDecimal.ZERO:depotItem.getOperNumber();
-                    }
-                    if(systemConfigService.getForceApprovalFlag() && "0".equals(depotHead.getStatus())) {
-                        //如果开启强审核，并且没有保存的同时审核，则跳过库存判断
-                    } else {
-                        if(!systemConfigService.getMinusStockFlag() && stock.compareTo(thisRealNumber)<0){
-                            //如果开启出入库管理，并且类型等于采购退货、销售，则跳过
-                            if(systemConfigService.getInOutManageFlag() &&
-                                    (BusinessConstants.SUB_TYPE_PURCHASE_RETURN.equals(depotHead.getSubType())
-                                            ||BusinessConstants.SUB_TYPE_SALES.equals(depotHead.getSubType()))) {
-                                //跳过
-                            } else {
-                                throw new BusinessRunTimeException(ExceptionConstants.MATERIAL_STOCK_NOT_ENOUGH_CODE,
-                                        String.format(ExceptionConstants.MATERIAL_STOCK_NOT_ENOUGH_MSG, stockMsg));
-                            }
-                        }
+                    if(checkOutbound && exceedsOutboundStock(depotItem, barCode, outbound)) {
+                        throw new BusinessRunTimeException(ExceptionConstants.MATERIAL_STOCK_NOT_ENOUGH_CODE,
+                                String.format(ExceptionConstants.MATERIAL_STOCK_NOT_ENOUGH_MSG,
+                                        stockDescription(material, barCode, depotItem.getBatchNumber())));
                     }
                     //出库时处理序列号
                     if(!BusinessConstants.SUB_TYPE_TRANSFER.equals(depotHead.getSubType())) {
@@ -988,10 +966,12 @@ public class DepotItemService {
 
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
     public List<DepotItemStockWarningCount> findStockWarningCount(Integer offset, Integer rows, String materialParam,
-                                                                List<Long> depotList, List<Long> categoryList, String warningMode) {
+                                                                List<Long> depotList, List<Long> categoryList, String warningMode,
+                                                                String warningEqCode, String warningHighCode) {
         List<DepotItemStockWarningCount> list = null;
         try{
-            list =depotItemMapperEx.findStockWarningCount(offset, rows, materialParam, depotList, categoryList, warningMode);
+            list =depotItemMapperEx.findStockWarningCount(offset, rows, materialParam, depotList, categoryList,
+                    warningMode, warningEqCode, warningHighCode);
         }catch(Exception e){
             JshException.readFail(logger, e);
         }
@@ -1000,10 +980,11 @@ public class DepotItemService {
 
     @Transactional(value = "transactionManager", rollbackFor = Exception.class)
     public int findStockWarningCountTotal(String materialParam, List<Long> depotList, List<Long> categoryList,
-                                         String warningMode) {
+                                         String warningMode, String warningEqCode, String warningHighCode) {
         int result = 0;
         try{
-            result =depotItemMapperEx.findStockWarningCountTotal(materialParam, depotList, categoryList, warningMode);
+            result =depotItemMapperEx.findStockWarningCountTotal(materialParam, depotList, categoryList,
+                    warningMode, warningEqCode, warningHighCode);
         }catch(Exception e){
             JshException.readFail(logger, e);
         }
@@ -1560,6 +1541,11 @@ public class DepotItemService {
         return stock!=null? stock: BigDecimal.ZERO;
     }
 
+    boolean checksOutboundStock(String subType, boolean inOutManageFlag) {
+        return !inOutManageFlag || (!BusinessConstants.SUB_TYPE_PURCHASE_RETURN.equals(subType)
+                && !BusinessConstants.SUB_TYPE_SALES.equals(subType));
+    }
+
     /**
      * 校验单据中的商品库存是否不足
      * @param number
@@ -1568,31 +1554,46 @@ public class DepotItemService {
      * @throws Exception
      */
     public void checkMaterialStock(String number, Long headerId) throws Exception {
-        List<DepotItem> depotItemList = getListByHeaderId(headerId);
-        for (DepotItem depotItem : depotItemList) {
-            Material material = materialService.getMaterial(depotItem.getMaterialId());
-            MaterialExtend materialExtend = materialExtendService.getMaterialExtend(depotItem.getMaterialExtendId());
-            String stockMsg = material.getName() + "-" + materialExtend.getBarCode();
-            BigDecimal stock = getCurrentStockByParam(depotItem.getDepotId(),depotItem.getMaterialId());
-            if(StringUtil.isNotEmpty(depotItem.getSku())) {
-                //对于sku商品要换个方式计算库存
-                stock = getSkuStockByParam(depotItem.getDepotId(),depotItem.getMaterialExtendId(),null,null);
-            }
-            if(StringUtil.isNotEmpty(depotItem.getBatchNumber())) {
-                //对于批次商品要换个方式计算库存
-                stock = getOneBatchNumberStock(depotItem.getDepotId(), materialExtend.getBarCode(), depotItem.getBatchNumber());
-                stockMsg += "-批号" + depotItem.getBatchNumber();
-            }
-            BigDecimal thisRealNumber = depotItem.getBasicNumber()==null?BigDecimal.ZERO:depotItem.getBasicNumber();
-            if(StringUtil.isNotEmpty(depotItem.getBatchNumber())) {
-                //对于批次商品，直接使用当前填写的数量
-                thisRealNumber = depotItem.getOperNumber()==null?BigDecimal.ZERO:depotItem.getOperNumber();
-            }
-            if(stock.compareTo(thisRealNumber)<0){
+        Map<List<Object>, BigDecimal> outbound = new HashMap<>();
+        for (DepotItem item : getListByHeaderId(headerId)) {
+            String barCode = materialExtendService.getMaterialExtend(item.getMaterialExtendId()).getBarCode();
+            if(exceedsOutboundStock(item, barCode, outbound)) {
+                Material material = materialService.getMaterial(item.getMaterialId());
                 throw new BusinessRunTimeException(ExceptionConstants.BILL_MATERIAL_STOCK_NOT_ENOUGH_CODE,
-                        String.format(ExceptionConstants.BILL_MATERIAL_STOCK_NOT_ENOUGH_MSG, number, stockMsg));
+                        String.format(ExceptionConstants.BILL_MATERIAL_STOCK_NOT_ENOUGH_MSG, number,
+                                stockDescription(material, barCode, item.getBatchNumber())));
             }
         }
+    }
+
+    private boolean exceedsOutboundStock(DepotItem item, String barCode, Map<List<Object>, BigDecimal> outbound)
+            throws Exception {
+        Long depotId = item.getDepotId();
+        Long materialId = item.getMaterialId();
+        Long extendId = item.getMaterialExtendId();
+        String batch = item.getBatchNumber();
+        BigDecimal stock;
+        BigDecimal quantity;
+        List<Object> stockKey;
+        if(StringUtil.isNotEmpty(batch)) {
+            stock = getOneBatchNumberStock(depotId, barCode, batch);
+            quantity = item.getOperNumber();
+            stockKey = Arrays.asList(depotId, materialId, extendId, batch);
+        } else if(StringUtil.isNotEmpty(item.getSku())) {
+            stock = getSkuStockByParam(depotId, extendId, null, null);
+            quantity = item.getBasicNumber();
+            stockKey = Arrays.asList(depotId, materialId, extendId);
+        } else {
+            stock = getCurrentStockByParam(depotId, materialId);
+            quantity = item.getBasicNumber();
+            stockKey = Arrays.asList(depotId, materialId);
+        }
+        BigDecimal requested = outbound.merge(stockKey, quantity == null ? BigDecimal.ZERO : quantity, BigDecimal::add);
+        return stock.compareTo(requested) < 0;
+    }
+
+    private String stockDescription(Material material, String barCode, String batch) {
+        return material.getName() + "-" + barCode + (StringUtil.isNotEmpty(batch) ? "-批号" + batch : "");
     }
 
     /**

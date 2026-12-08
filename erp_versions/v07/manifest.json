@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v07",
-  "version_name": "仓库协作",
+  "version_name": "汽修配件调拨",
   "defect_ids": [
     "BUG-04",
     "BUG-05",
@@ -15,7 +15,7 @@
       "displayName": "训练显示占位"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V07-SALES-COOP",
       "loginName": "sales02",
       "from": "1",
       "to": "0"
@@ -23,10 +23,20 @@
     "purchaseReturnFee": "add",
     "stockTotalRound": false,
     "incomeAmountShift": false,
-    "expenseAmountRound": true
+    "expenseAmountRound": true,
+    "purchaseReturnFeeBillNo": "V07-RETURN-FEE",
+    "stockTotalCode": "V07-PRICE",
+    "incomeBillNo": "V07-FIN-IN",
+    "expenseBillNo": "V07-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "warn_within_safe_range",
-    "slowSampleDelayMs": 750
-  }
+    "slowSampleDelayMs": 750,
+    "warningLowCode": "V07-WARN-LOW",
+    "warningEqCode": "V07-WARN-EQ",
+    "warningHighCode": "V07-WARN-HIGH",
+    "slowSampleCode": "V07-WARN-SLOW"
+  },
+  "business_date": "2026-06-17",
+  "scenario": "汽修网点共享备件库存，销售与仓库同时核对订单状态和调拨余量。"
 }

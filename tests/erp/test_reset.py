@@ -25,12 +25,13 @@ def reset_service(monkeypatch):
     spec = importlib.util.spec_from_file_location('training_reset', ERP / '构建/reset.py')
     reset = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(reset)
-    reset.BASE_SEEDS = (
-        ERP / '源码/jshERP-boot/docs/jsh_erp.sql',
-        ERP / '数据/20练习业务.sql',
-        ERP / '数据/30训练账号与业务.sql',
-    )
-    base_sql = {path.read_text(encoding='utf-8-sig'): path.name for path in reset.BASE_SEEDS}
+    reset.SCHEMA = ERP / '源码/jshERP-boot/docs/jsh_erp.sql'
+    reset.TRAINING_SEED = ERP / '数据/30训练账号与业务.sql'
+    base_sql = {
+        (ROOT / 'erp_versions' / entry['seed']).read_text(): entry['version_id']
+        for entry in reset.VERSIONS.values()
+    }
+    base_sql[reset.TRAINING_SEED.read_text()] = reset.TRAINING_SEED.name
     events = []
 
     with sqlite3.connect(':memory:', check_same_thread=False) as db:
@@ -42,9 +43,18 @@ def reset_service(monkeypatch):
         def execute(sql, params=()):
             if sql in base_sql:
                 events.append(base_sql[sql])
+            elif sql.startswith('DELETE FROM `jsh_account`;'):
+                assert 'DELETE FROM `jsh_material`;' in sql
+                assert 'DELETE FROM `jsh_depot_head`;' in sql
+                assert 'erp_training_state' not in sql
+                events.append('CLEAR')
+            elif sql.startswith('INSERT INTO `jsh_account`'):
+                assert 'INSERT INTO `jsh_material`' not in sql
+                assert 'DROP TABLE' not in sql
+                events.append('BASE DATA')
             else:
                 if sql.startswith('UPDATE erp_training_state SET'):
-                    events.append(sql.strip() if not params else ('startup', *params))
+                    events.append(('state', *params))
                 cursor.fetchone.side_effect = db.execute(
                     sql.replace('INSERT IGNORE', 'INSERT OR IGNORE').replace('%s', '?'), params
                 ).fetchone
@@ -92,9 +102,8 @@ def request(url, path, fields=None, form=False):
 def test_reset_api_restores_seeds_flushes_sessions_and_preserves_active_version(reset_service, monkeypatch):
     reset, url, events, _ = reset_service
     assert events == [
-        'COMMIT', 'jsh_erp.sql', '20练习业务.sql', '30训练账号与业务.sql',
-        "UPDATE erp_training_state SET active_version = 'v03' WHERE id = 1;",
-        ('startup', 'v03'), 'FLUSHDB', 'COMMIT',
+        'COMMIT', 'CLEAR', 'BASE DATA', '30训练账号与业务.sql', 'v03',
+        ('state', 'v03', 'v03'), 'FLUSHDB', 'COMMIT',
     ]
     status, data = request(url, '/api/status')
     assert status == 200
@@ -108,9 +117,8 @@ def test_reset_api_restores_seeds_flushes_sessions_and_preserves_active_version(
     status, data = request(url, '/api/reset', fields)
     assert status == 200 and data['ok'] is True and data['erp_version'] == 'v05'
     assert events == [
-        'jsh_erp.sql', '20练习业务.sql', '30训练账号与业务.sql',
-        "UPDATE erp_training_state SET active_version = 'v05' WHERE id = 1;",
-        ('startup', 'v03'), 'FLUSHDB', 'COMMIT',
+        'CLEAR', 'BASE DATA', '30训练账号与业务.sql', 'v05',
+        ('state', 'v05', 'v03'), 'FLUSHDB', 'COMMIT',
     ]
     assert request(url, '/api/status')[1]['erp_version'] == 'v05'
 

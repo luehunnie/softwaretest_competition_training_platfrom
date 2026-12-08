@@ -39,3 +39,10 @@ def test_launcher_uses_distinct_hosts_and_honors_single_instance_bind(tmp_path):
     assert "erp-training-performance 192.168.1.20 13000 8080 true" in launch(
         "performance", ERP_PERFORMANCE_BIND="192.168.1.20",
     )
+
+
+@pytest.mark.skipif(shutil.which('docker') is None, reason='需要 Docker Compose')
+def test_compose_configuration():
+    env = {**os.environ, 'ERP_DB_PASSWORD': 'compose-test', 'ERP_DB_ROOT_PASSWORD': 'compose-test',
+           'ERP_RESET_KEY': 'compose-test'}
+    subprocess.run(['docker', 'compose', 'config', '--quiet'], cwd=DEPLOYMENT, env=env, check=True)

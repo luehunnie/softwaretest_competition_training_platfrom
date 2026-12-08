@@ -23,7 +23,8 @@ public interface LogMapperEx {
             @Param("userId") Long userId,
             @Param("moduleName") String moduleName,
             @Param("clientIp") String clientIp,
-            @Param("createTime") String createTime);
+            @Param("createTime") String createTime,
+            @Param("content") String content);
 
     int insertLogWithUserId(Log log);
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v05",
-  "version_name": "库存与支出",
+  "version_name": "户外用品退换",
   "files": [
     {
       "path": "reference_summary.md"
@@ -22,10 +22,10 @@
       "path": "A9-LoadRunner/Action.c"
     },
     {
-      "path": "SettlementRule.java"
+      "path": "RefundCalcRule.java"
     },
     {
-      "path": "SettlementRuleTest.java"
+      "path": "RefundCalcRuleTest.java"
     },
     {
       "path": "A13-库存接口.postman_collection.json"

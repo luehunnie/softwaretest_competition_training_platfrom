@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v08",
-  "version_name": "单据与结存",
+  "version_name": "展会物资联运",
   "files": [
     {
       "path": "reference_summary.md"
@@ -22,10 +22,10 @@
       "path": "A9-LoadRunner/Action.c"
     },
     {
-      "path": "SettlementRule.java"
+      "path": "TransferQuotaRule.java"
     },
     {
-      "path": "SettlementRuleTest.java"
+      "path": "TransferQuotaRuleTest.java"
     },
     {
       "path": "A13-库存接口.postman_collection.json"

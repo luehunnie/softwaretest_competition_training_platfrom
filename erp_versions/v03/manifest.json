@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v03",
-  "version_name": "订单对账",
+  "version_name": "暖通备件补货",
   "defect_ids": [
     "BUG-06",
     "BUG-07",
@@ -15,7 +15,7 @@
       "displayName": "fin01"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V03-SALES-COOP",
       "loginName": "sales01",
       "from": "0",
       "to": "1"
@@ -23,10 +23,20 @@
     "purchaseReturnFee": "add",
     "stockTotalRound": false,
     "incomeAmountShift": true,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "V03-RETURN-FEE",
+    "stockTotalCode": "V03-PRICE",
+    "incomeBillNo": "V03-FIN-IN",
+    "expenseBillNo": "V03-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "extra_low_quantity",
-    "slowSampleDelayMs": 750
-  }
+    "slowSampleDelayMs": 750,
+    "warningLowCode": "V03-WARN-LOW",
+    "warningEqCode": "V03-WARN-EQ",
+    "warningHighCode": "V03-WARN-HIGH",
+    "slowSampleCode": "V03-WARN-SLOW"
+  },
+  "business_date": "2026-10-19",
+  "scenario": "暖通网点备件消耗较快，需要按仓库核对安全库存、补货和退件。"
 }

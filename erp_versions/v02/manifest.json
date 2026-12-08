@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v02",
-  "version_name": "仓储结算",
+  "version_name": "校园器材配送",
   "defect_ids": [
     "BUG-02",
     "BUG-03",
@@ -16,7 +16,7 @@
       "displayName": "销售专员"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V02-SALES-COOP",
       "loginName": "sales02",
       "from": "1",
       "to": "0"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "add",
     "stockTotalRound": true,
     "incomeAmountShift": false,
-    "expenseAmountRound": true
+    "expenseAmountRound": true,
+    "purchaseReturnFeeBillNo": "V02-RETURN-FEE",
+    "stockTotalCode": "V02-PRICE",
+    "incomeBillNo": "V02-FIN-IN",
+    "expenseBillNo": "V02-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "include_equal_low",
-    "slowSampleDelayMs": 650
-  }
+    "slowSampleDelayMs": 650,
+    "warningLowCode": "V02-WARN-LOW",
+    "warningEqCode": "V02-WARN-EQ",
+    "warningHighCode": "V02-WARN-HIGH",
+    "slowSampleCode": "V02-WARN-SLOW"
+  },
+  "business_date": "2026-12-01",
+  "scenario": "校园器材配送站需按箱检查补货，并核对仓库调拨与配送支出。"
 }

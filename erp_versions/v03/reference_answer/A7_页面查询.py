@@ -1,7 +1,10 @@
-"""v03 参考脚本。四题预期执行结果为通过、通过、失败、通过。"""
+"""v03 暖通备件补货的四道 A7 参考测试。"""
 
 import argparse
+import re
 import unittest
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from selenium import webdriver
@@ -11,6 +14,7 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 
+BUSINESS_DATE = date.fromisoformat("2026-10-19")
 PRODUCT_FIELD = "请输入条码、名称、助记码、规格、型号等信息"
 
 
@@ -22,68 +26,99 @@ class ErpGuiTests(unittest.TestCase):
         cls.driver.set_window_size(1650, 950)
         cls.wait = WebDriverWait(cls.driver, 20)
         cls.driver.get(args.base)
-        input("在弹出的 Chrome 用训练总管登录并进入首页，回到这里按回车。")
+        input("在 Chrome 用 trainingadmin 登录并进入首页，回到终端按回车。")
         cls.wait.until(EC.url_contains("/dashboard/analysis"))
 
-    def search(self, page, placeholder, text, use_seed_dates=False):
+    def click(self, css):
+        self.wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, css))).click()
+
+    def calendar_month(self, panel):
+        year = self.wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, panel + " .ant-calendar-year-select")))
+        month = self.driver.find_element(By.CSS_SELECTOR, panel + " .ant-calendar-month-select")
+        shown_year, shown_month = (int(re.search(r"\d+", element.text)[0]) for element in (year, month))
+        return shown_year * 12 + shown_month
+
+    def set_business_date(self):
+        self.click(".table-page-search-wrapper .ant-calendar-picker")
+        left = ".ant-calendar-range-left"
+        right = ".ant-calendar-range-right"
+        target = BUSINESS_DATE.year * 12 + BUSINESS_DATE.month
+        panel = left if target <= self.calendar_month(left) else right
+        difference = target - self.calendar_month(panel)
+        direction = "prev" if difference < 0 else "next"
+        for _ in range(abs(difference)):
+            self.click(f"{panel} .ant-calendar-{direction}-month-btn")
+        day = f"{BUSINESS_DATE.year}年{BUSINESS_DATE.month}月{BUSINESS_DATE.day}日"
+        for _ in range(2):
+            panel = left if target == self.calendar_month(left) else right
+            self.click(f'{panel} td[title="{day}"] .ant-calendar-date')
+        self.wait.until(EC.invisibility_of_element_located((By.CSS_SELECTOR, ".ant-calendar-range")))
+
+    def search(self, page, placeholder, text, use_seed_date=False):
         url = args.base.rstrip("/") + page
-        changed_page = self.driver.current_url != url
-        if changed_page:
+        if self.driver.current_url != url:
             self.driver.get(url)
+            if use_seed_date:
+                self.set_business_date()
         field = self.wait.until(EC.element_to_be_clickable(
             (By.CSS_SELECTOR, f'input[placeholder="{placeholder}"]')
         ))
-        if changed_page and use_seed_dates:
-            input("在页面选择 2026-11-01 至 2026-11-30，回到这里按回车。")
         field.clear()
         field.send_keys(text)
-        self.wait.until(EC.element_to_be_clickable(
-            (By.CSS_SELECTOR, ".table-page-search-submitButtons button.ant-btn-primary")
-        )).click()
+        self.click(".table-page-search-submitButtons button.ant-btn-primary")
+        self.wait.until(EC.invisibility_of_element_located((By.CSS_SELECTOR, ".ant-spin-spinning")))
 
     def row(self, key):
-        return By.XPATH, f"//tbody/tr[td[normalize-space()='{key}']]"
+        return By.XPATH, f"//div[contains(@class, 'ant-table-body')]//tbody/tr[td[normalize-space()='{key}']]"
 
     def cell(self, row, heading):
         headers = self.driver.find_elements(By.CSS_SELECTOR, ".ant-table-scroll thead th")
         index = [header.text.strip() for header in headers].index(heading)
-        return row.find_elements(By.TAG_NAME, "td")[index].text
+        return row.find_elements(By.TAG_NAME, "td")[index].text.strip()
 
     def evidence(self, name):
         self.driver.save_screenshot(str(args.evidence / f"{name}.png"))
 
-    def refund(self, bill, expected, evidence):
-        self.search("/bill/purchase_back", "请输入单据编号", bill, use_seed_dates=True)
-        row = self.wait.until(EC.visibility_of_element_located(self.row(bill)))
+    def refund(self, bill, fee, expected, evidence):
+        self.search("/bill/purchase_back", "请输入单据编号", bill, use_seed_date=True)
+        if not self.driver.find_elements(By.XPATH, "//th[normalize-space()='其它费用']"):
+            settings = ".table-operator button:has(.anticon-setting)"
+            self.click(settings)
+            self.click('.ant-popover label:has(input[value="otherMoney"])')
+            self.click(settings)
+        row = self.wait.until(EC.presence_of_element_located(self.row(bill)))
+        actual_fee = self.cell(row, "其它费用")
         actual = self.cell(row, "待退金额")
         self.evidence(evidence)
+        self.assertEqual(Decimal(actual_fee or "0"), Decimal(fee), bill)
         self.assertEqual(actual, expected, bill)
 
     def test_01_refund_with_fee(self):
-        self.refund("FX-RETURN-FEE", "105.00", "A7-01")
+        self.refund("V03-RETURN-FEE", "7.70", "150.20", "A7-01")
 
     def test_02_refund_without_fee(self):
-        self.refund("FX-RETURN-ZERO", "100.00", "A7-02")
+        self.refund("V03-RETURN-ZERO", "0.00", "142.50", "A7-02")
 
     def test_03_stock_threshold(self):
-        self.search("/report/stock_warning_report", PRODUCT_FIELD, "FX-WARN-")
-        low = self.wait.until(EC.visibility_of_element_located(self.row("FX-WARN-LOW")))
-        self.evidence("A7-03")
-        self.assertEqual(self.cell(low, "建议入库量"), "1")
-        for code in ("FX-WARN-EQ", "FX-WARN-HIGH"):
+        for code, suggested in (("V03-WARN-LOW", 3), ("V03-WARN-EQ", None), ("V03-WARN-HIGH", None)):
             with self.subTest(code=code):
-                self.assertEqual(len(self.driver.find_elements(*self.row(code))), 0, code)
+                self.search("/report/stock_warning_report", PRODUCT_FIELD, code)
+                self.evidence(f"A7-03-{code}")
+                rows = self.driver.find_elements(*self.row(code))
+                self.assertEqual(len(rows), int(suggested is not None), code)
+                if suggested is not None:
+                    self.assertEqual(Decimal(self.cell(rows[0], "建议入库量")), suggested, code)
 
     def test_04_stock_value(self):
-        self.search("/report/in_out_stock_report", PRODUCT_FIELD, "FX-PRICE", use_seed_dates=True)
-        self.wait.until(EC.visibility_of_element_located(self.row("FX-PRICE")))
+        self.search("/report/in_out_stock_report", PRODUCT_FIELD, "V03-PRICE", use_seed_date=True)
+        row = self.wait.until(EC.presence_of_element_located(self.row("V03-PRICE")))
         summary = self.wait.until(EC.visibility_of_element_located((
-            By.XPATH,
-            "//span[contains(normalize-space(), '本期总结存：3.00，') "
-            "and contains(normalize-space(), '总结存金额：')]",
+            By.XPATH, "//span[contains(normalize-space(), '本期总结存：') and contains(normalize-space(), '总结存金额：')]",
         ))).text
         self.evidence("A7-04")
-        self.assertEqual(summary.split("总结存金额：")[-1].strip(), "23.40")
+        self.assertEqual(Decimal(self.cell(row, "本期结存数量")), 5)
+        self.assertEqual(Decimal(self.cell(row, "结存金额")), Decimal("47.90"))
+        self.assertEqual(summary, "本期总结存：5.00，总结存金额：47.90")
 
 
 if __name__ == "__main__":

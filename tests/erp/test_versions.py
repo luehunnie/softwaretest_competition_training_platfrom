@@ -1,14 +1,24 @@
 import json
-import sqlite3
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import pytest
+
+from platform_app.grading.defects import reference_defect
+from platform_app.grading.parsers import parse_document
 
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSIONS = ROOT / 'erp_versions'
 VERSION_IDS = [f'v{index:02}' for index in range(1, 11)]
+MATERIALS = {
+    'A1': 'A1-项目需求书.docx', 'A6': 'A6-自动化测试要求.docx', 'A8': 'A8-性能测试要求.docx',
+    'A10': 'A10-单元测试要求.docx', 'A12': 'A12-接口测试要求.docx',
+}
 TIERS = [
     {'max_exclusive': 20, 'label': '刚进考场热身', 'tagline': '离三等奖就差临门一脚'},
     {'min_inclusive': 20, 'max_exclusive': 30, 'label': '三等奖已锁单', 'tagline': '奖状已在路上，再冲二等'},
@@ -105,6 +115,7 @@ def test_rubric_and_reference_contract(version_id):
     defects = rubric['expected_defects']
     assert defects == reference_defects['defects']
     assert [defect['id'] for defect in defects] == manifest['defect_ids']
+    assert 5 <= len(defects) <= 7
     assert {defect['category'] for defect in defects} == {'ui', 'business', 'api', 'performance', 'concurrency'}
     for defect in defects:
         for key in ('id', 'module', 'severity', 'title', 'sample_code', 'summary', 'expected', 'actual'):
@@ -114,6 +125,10 @@ def test_rubric_and_reference_contract(version_id):
         assert defect['reproduction_steps'] and all(isinstance(step, str) for step in defect['reproduction_steps'])
         assert defect['evidence_hints'] and all(isinstance(hint, str) for hint in defect['evidence_hints'])
         assert_concept_groups(defect['semantic_concepts'])
+        row = {key: defect[key] for key in ('title', 'module', 'actual', 'expected', 'severity')}
+        row['steps'] = ' '.join(defect['reproduction_steps'])
+        row['actual'] = re.sub(r'(\d+) ms', r'\1ms', row['actual'])
+        assert reference_defect(row, defects) == defect['id']
 
     assert rubric['base_max_score'] == sum(section['max_score'] for section in rubric['sections']) == 100
     assert rubric['extra_bug_point'] == 1
@@ -125,9 +140,11 @@ def test_rubric_and_reference_contract(version_id):
         for criterion in section['criteria']:
             assert_criterion(criterion, section['code'], defects)
 
+    spec = rubric['artifact_specs']
+    java_class = spec['A11']['class_name']
     assert {file['path'] for file in index['files']} == {
         'reference_summary.md', 'reference_cases.json', 'reference_defects.json', 'A7_页面查询.py',
-        'A9-库存预警.jmx', 'A9-LoadRunner/Action.c', 'SettlementRule.java', 'SettlementRuleTest.java',
+        'A9-库存预警.jmx', 'A9-LoadRunner/Action.c', f'{java_class}.java', f'{java_class}Test.java',
         'A13-库存接口.postman_collection.json', 'A13-功能环境.postman_environment.json',
     }
     assert all((reference / file['path']).stat().st_size for file in index['files'])
@@ -139,7 +156,22 @@ def test_rubric_and_reference_contract(version_id):
         for arg in plan.findall(".//elementProp[@elementType='Argument']")
     }
     assert (arguments['erp_host'], arguments['erp_port']) == ('127.0.20.1', '13000')
-    assert 'default="http://127.0.10.1:13000"' in (reference / 'A7_页面查询.py').read_text(encoding='utf-8')
+    performance = spec['A9']
+    samples = [performance[key]['sample_code'] for key in ('control_sample', 'slow_sample')]
+    assert all(code in arguments['erp_material'] for code in samples)
+    assert performance['sample_count'] == performance['users'] * performance['iterations']
+    assert performance['p95_limit_ms'] < performance['slow_sample_delay_ms'] == manifest['backend_flags']['slowSampleDelayMs']
+    loadrunner = (reference / 'A9-LoadRunner/Action.c').read_text()
+    assert 'http://127.0.20.1:13000' in loadrunner and all(code in loadrunner for code in samples)
+    selenium = (reference / 'A7_页面查询.py').read_text(encoding='utf-8')
+    compile(selenium, 'A7_页面查询.py', 'exec')
+    assert 'default="http://127.0.10.1:13000"' in selenium
+    for task in spec['A7']['tasks']:
+        assert all(sample['sample_code'] in selenium for sample in task.get('samples', [task]))
+    implementation = (reference / f'{java_class}.java').read_text()
+    test_code = (reference / f'{java_class}Test.java').read_text()
+    assert f'{spec["A11"]["method_name"]}(' in implementation
+    assert all(case['arguments_java'] in test_code for case in spec['A11']['boundary_cases'])
     summary = (reference / 'reference_summary.md').read_text(encoding='utf-8')
     assert all(value in summary for value in ('127.0.10.1:13000', '127.0.20.1:13000', 'erp_host=127.0.20.1', 'erp_port=13000'))
     collection = load(reference / 'A13-库存接口.postman_collection.json')
@@ -148,6 +180,49 @@ def test_rubric_and_reference_contract(version_id):
     assert environment['erp_token'] == ''
     assert environment['base_url'] == 'http://127.0.10.1:13000/jshERP-boot'
 
+    for item, request in zip(collection['item'], spec['A13']['requests'], strict=True):
+        assert item['request']['method'] == request['method'] == 'GET'
+        assert item['request']['url']['path'] == request['path'][1:].split('/')
+        assert {arg['key']: arg['value'] for arg in item['request']['url']['query']} == {
+            key: str(value) for key, value in request['query'].items()
+        }
+        scripts = '\n'.join(item['event'][0]['script']['exec'])
+        assert all(field in scripts for field in request['assertions'] if field != 'http_status')
+
+
+@pytest.mark.parametrize('version_id', VERSION_IDS)
+def test_candidate_papers_follow_exam_specs(version_id):
+    folder = VERSIONS / version_id
+    manifest = load(folder / 'manifest.json')
+    specs = load(folder / 'rubric.json')['artifact_specs']
+    assert {file.name for file in (folder / 'materials').iterdir()} == set(MATERIALS.values())
+    documents = {}
+    for code, name in MATERIALS.items():
+        path = folder / 'materials' / name
+        with ZipFile(path) as package:
+            assert package.testzip() is None
+            assert {'[Content_Types].xml', 'word/document.xml'} <= set(package.namelist())
+        paper = parse_document(path)
+        assert paper.tables and any(block['type'] == 'paragraph' for block in paper.blocks)
+        assert specs['business_date'] == manifest['business_date']
+        assert specs['business_date'] in paper.text and manifest['version_name'] in paper.text
+        documents[code] = paper.text
+    a1 = documents['A1']
+    assert set(re.findall(r'\bR\d{2}\b', a1)) == {f'R{i:02}' for i in range(1, 16)}
+    for token in ('127.0.10.1:13000', '127.0.20.1:13000', 'trainingadmin', 'purchaselead', 'purchase01',
+                  'purchase02', 'saleslead', 'sales01', 'sales02', 'stocklead', 'stock01', 'finlead', 'fin01'):
+        assert token in a1
+    for task in specs['A7']['tasks']:
+        assert all(sample['sample_code'] in a1 and sample['sample_code'] in documents['A6']
+                   for sample in task.get('samples', [task]))
+    p = specs['A9']
+    for token in (p['control_sample']['sample_code'], p['slow_sample']['sample_code'],
+                  f'{p["users"]} 用户', f'{p["iterations"]} 次', f'{p["p95_limit_ms"]} ms', '127.0.20.1:13000'):
+        assert token in documents['A8']
+    assert specs['A11']['class_name'] in documents['A10'] and specs['A11']['method_name'] in documents['A10']
+    for request in specs['A13']['requests']:
+        assert request['path'] in documents['A12'] and request['sample_code'] in documents['A12']
+
 
 def test_catalog_seeds_and_distinct_runtime_combinations():
     catalog = load(VERSIONS / 'catalog.json')
@@ -155,38 +230,66 @@ def test_catalog_seeds_and_distinct_runtime_combinations():
     assert catalog['default_version'] == 'v01'
     assert [entry['version_id'] for entry in catalog['versions']] == VERSION_IDS
     combinations = set()
-    with sqlite3.connect(':memory:') as db:
-        db.execute('CREATE TABLE erp_training_state (id TINYINT PRIMARY KEY, active_version CHAR(3), startup_version CHAR(3))')
-        db.execute("INSERT INTO erp_training_state VALUES (1, 'v01', 'v01')")
-        for entry in catalog['versions']:
-            version_id = entry['version_id']
-            for key, filename in (('manifest', 'manifest.json'), ('seed', 'seed.sql'),
-                                  ('rubric', 'rubric.json'), ('reference_answer', 'reference_answer/index.json')):
-                assert entry[key] == f'{version_id}/{filename}'
-            db.executescript((VERSIONS / entry['seed']).read_text(encoding='utf-8'))
-            assert db.execute('SELECT * FROM erp_training_state').fetchall() == [(1, version_id, 'v01')]
-
-            manifest = load(VERSIONS / entry['manifest'])
-            assert entry['version_name'] == manifest['version_name']
-            front, back = manifest['frontend_flags'], manifest['backend_flags']
-            assert 500 < back['slowSampleDelayMs'] <= 800
-            status = front['salesOrderStatus']
-            active_defects = {
-                'BUG-07',
-                {'purchase01': 'BUG-04', 'saleslead': 'BUG-08', 'fin01': 'BUG-09'}[front['welcomeName']['loginName']],
-                {('TR-SALES-COOP', '1', '0'): 'BUG-05', ('TR-SALES-COOP', '0', '1'): 'BUG-10',
-                 ('TR-SALES-CTRL', '1', '9'): 'BUG-11'}[(status['billNo'], status['from'], status['to'])],
-                {'include_equal_low': 'BUG-02', 'extra_low_quantity': 'BUG-14',
-                 'warn_within_safe_range': 'BUG-15'}[back['warningMode']],
-            }
-            for flag, defect_id in (
-                (front['purchaseReturnFee'] == 'subtract', 'BUG-01'), (front['stockTotalRound'], 'BUG-03'),
-                (front['incomeAmountShift'], 'BUG-06'), (front['expenseAmountRound'], 'BUG-12'),
-                (front['purchaseReturnFee'] == 'ignore', 'BUG-13'),
-            ):
-                if flag:
-                    active_defects.add(defect_id)
-            assert active_defects == set(manifest['defect_ids'])
-            combinations.add(frozenset(active_defects))
+    barcodes, bill_numbers, java_classes, seeds, dates = set(), set(), set(), set(), set()
+    materials = {code: set() for code in MATERIALS}
+    for entry in catalog['versions']:
+        version_id = entry['version_id']
+        for key, filename in (('manifest', 'manifest.json'), ('seed', 'seed.sql'), ('materials', 'materials'),
+                              ('rubric', 'rubric.json'), ('reference_answer', 'reference_answer/index.json')):
+            assert entry[key] == f'{version_id}/{filename}'
+        manifest = load(VERSIONS / entry['manifest'])
+        spec = load(VERSIONS / entry['rubric'])['artifact_specs']
+        seed = (VERSIONS / entry['seed']).read_text()
+        assert entry['version_name'] == manifest['version_name']
+        dates.add(manifest['business_date'])
+        seeds.add(seed)
+        java_classes.add(spec['A11']['class_name'])
+        for code, file in MATERIALS.items():
+            materials[code].add(parse_document(VERSIONS / entry['materials'] / file).text)
+        front, back = manifest['frontend_flags'], manifest['backend_flags']
+        samples = {back[k] for k in ('warningLowCode', 'warningEqCode', 'warningHighCode', 'slowSampleCode')}
+        assert samples == {request['sample_code'] for request in spec['A13']['requests'][:3]} | {
+            spec['A9']['slow_sample']['sample_code']
+        }
+        assert not barcodes & samples
+        barcodes.update(samples)
+        status = front['salesOrderStatus']
+        orders = {status['billNo']} | {front[k] for k in ('purchaseReturnFeeBillNo', 'incomeBillNo', 'expenseBillNo')}
+        assert len(orders) == 4 and not bill_numbers & orders
+        assert all(f"'{sample}'" in seed for sample in samples | orders | {front['stockTotalCode']})
+        bill_numbers.update(orders)
+        active_defects = {
+            'BUG-07',
+            {'purchase01': 'BUG-04', 'saleslead': 'BUG-08', 'fin01': 'BUG-09'}[front['welcomeName']['loginName']],
+            {('1', '0'): 'BUG-05', ('0', '1'): 'BUG-10', ('1', '9'): 'BUG-11'}[(status['from'], status['to'])],
+            {'include_equal_low': 'BUG-02', 'extra_low_quantity': 'BUG-14',
+             'warn_within_safe_range': 'BUG-15'}[back['warningMode']],
+        }
+        for flag, defect_id in (
+            (front['purchaseReturnFee'] == 'subtract', 'BUG-01'), (front['stockTotalRound'], 'BUG-03'),
+            (front['incomeAmountShift'], 'BUG-06'), (front['expenseAmountRound'], 'BUG-12'),
+            (front['purchaseReturnFee'] == 'ignore', 'BUG-13'),
+        ):
+            if flag:
+                active_defects.add(defect_id)
+        assert active_defects == set(manifest['defect_ids'])
+        combinations.add(frozenset(active_defects))
     assert len(combinations) == 10
+    assert len(java_classes) == len(seeds) == len(dates) == 10
+    assert all(len(documents) == 10 for documents in materials.values())
     assert load(VERSIONS / 'v01/manifest.json')['defect_ids'] == [f'BUG-{index:02}' for index in range(1, 8)]
+
+
+def test_fallback_uses_dual_instance_addresses():
+    document = parse_document(ROOT / '赛后训练资料/01 选手材料' / MATERIALS['A1'])
+    assert '127.0.10.1:13000' in document.text and '127.0.20.1:13000' in document.text
+    assert '127.0.0.1:13001' not in document.text
+
+
+def test_reference_rules_compile_with_javac(tmp_path):
+    javac = shutil.which('javac')
+    if not javac or subprocess.run([javac, '-version'], capture_output=True).returncode:
+        pytest.skip('本机没有可用的 javac')
+    rules = [file for file in VERSIONS.glob('v*/reference_answer/*.java') if not file.stem.endswith('Test')]
+    assert len(rules) == 10
+    subprocess.run([javac, '-encoding', 'UTF-8', '-d', tmp_path, *rules], check=True)

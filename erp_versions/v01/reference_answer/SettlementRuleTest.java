@@ -1,29 +1,35 @@
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-
 import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
 
 public class SettlementRuleTest {
     @Test
-    public void checksThresholdAndRounding() {
-        assertEquals(49998, SettlementRule.amount(1, 49999, 1));
+    public void belowThreshold() {
+        assertEquals(49999, SettlementRule.amount(1, 49999, 0));
+    }
+
+    @Test
+    public void atThreshold() {
         assertEquals(47500, SettlementRule.amount(1, 50000, 0));
+    }
+
+    @Test
+    public void roundsHalfCentThenAppliesCoupon() {
         assertEquals(47508, SettlementRule.amount(1, 50010, 1));
     }
 
     @Test
-    public void floorsAtZeroAndAcceptsLimits() {
-        assertEquals(0, SettlementRule.amount(100, 100000, 10000000));
-        assertEquals(1, SettlementRule.amount(1, 1, 0));
+    public void clipsPaymentAtZero() {
+        assertEquals(0, SettlementRule.amount(1, 50000, 50000));
     }
 
-    @Test
-    public void rejectsOutOfRangeInputs() {
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(0, 1, 0));
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(101, 1, 0));
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(1, 0, 0));
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(1, 100001, 0));
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(1, 1, -1));
-        assertThrows(IllegalArgumentException.class, () -> SettlementRule.amount(1, 1, 2));
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsZeroQuantity() {
+        SettlementRule.amount(0, 100, 0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsExcessCoupon() {
+        SettlementRule.amount(2, 100, 201);
     }
 }

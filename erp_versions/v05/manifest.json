@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v05",
-  "version_name": "库存与支出",
+  "version_name": "户外用品退换",
   "defect_ids": [
     "BUG-03",
     "BUG-04",
@@ -16,7 +16,7 @@
       "displayName": "训练显示占位"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V05-SALES-COOP",
       "loginName": "sales01",
       "from": "0",
       "to": "1"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "add",
     "stockTotalRound": true,
     "incomeAmountShift": false,
-    "expenseAmountRound": true
+    "expenseAmountRound": true,
+    "purchaseReturnFeeBillNo": "V05-RETURN-FEE",
+    "stockTotalCode": "V05-PRICE",
+    "incomeBillNo": "V05-FIN-IN",
+    "expenseBillNo": "V05-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "extra_low_quantity",
-    "slowSampleDelayMs": 600
-  }
+    "slowSampleDelayMs": 600,
+    "warningLowCode": "V05-WARN-LOW",
+    "warningEqCode": "V05-WARN-EQ",
+    "warningHighCode": "V05-WARN-HIGH",
+    "slowSampleCode": "V05-WARN-SLOW"
+  },
+  "business_date": "2026-08-12",
+  "scenario": "户外门店收到批次退件，需要复核退款、调拨补货和库存金额。"
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v09",
-  "version_name": "业务复核",
+  "version_name": "美术器材日结",
   "defect_ids": [
     "BUG-01",
     "BUG-02",
@@ -16,7 +16,7 @@
       "displayName": "销售专员"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-COOP",
+      "billNo": "V09-SALES-COOP",
       "loginName": "sales01",
       "from": "0",
       "to": "1"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "subtract",
     "stockTotalRound": false,
     "incomeAmountShift": true,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "V09-RETURN-FEE",
+    "stockTotalCode": "V09-PRICE",
+    "incomeBillNo": "V09-FIN-IN",
+    "expenseBillNo": "V09-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "include_equal_low",
-    "slowSampleDelayMs": 650
-  }
+    "slowSampleDelayMs": 650,
+    "warningLowCode": "V09-WARN-LOW",
+    "warningEqCode": "V09-WARN-EQ",
+    "warningHighCode": "V09-WARN-HIGH",
+    "slowSampleCode": "V09-WARN-SLOW"
+  },
+  "business_date": "2026-04-22",
+  "scenario": "美术器材门店核对日结资金，并复核耗材库存与供应商退货金额。"
 }

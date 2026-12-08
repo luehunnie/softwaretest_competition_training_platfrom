@@ -19,9 +19,14 @@ INSTANCE_TYPE = 'performance' if PERFORMANCE else 'function'
 INSTANCE = '性能测试' if PERFORMANCE else '功能测试'
 VERSIONS_DIR = Path('erp_versions')
 CATALOG = json.loads((VERSIONS_DIR / 'catalog.json').read_text(encoding='utf-8'))
-VERSIONS = {entry['version_id']: entry['version_name'] for entry in CATALOG['versions']}
+VERSIONS = {entry['version_id']: entry for entry in CATALOG['versions']}
 STARTUP_VERSION = os.environ.get('ERP_TRAINING_VERSION', CATALOG['default_version'])
-BASE_SEEDS = tuple(Path('seed') / name for name in ('10-schema.sql', '20-business.sql', '30-training.sql'))
+SCHEMA = Path('seed/10-schema.sql')
+TRAINING_SEED = Path('seed/30-training.sql')
+VERSION_TABLES = {
+    'jsh_material', 'jsh_material_extend', 'jsh_material_initial_stock', 'jsh_material_current_stock',
+    'jsh_depot_head', 'jsh_depot_item', 'jsh_account_head', 'jsh_account_item',
+}
 RESET_LOCK = Lock()
 
 
@@ -56,16 +61,28 @@ def initialize_training_version():
 
 
 def restore_training_data(version):
-    seeds = (*BASE_SEEDS, VERSIONS_DIR / version / 'seed.sql')
-    statements = [seed.read_text(encoding='utf-8-sig') for seed in seeds]
+    schema_lines = SCHEMA.read_text(encoding='utf-8-sig').splitlines()
+    tables = [line.split('`')[1] for line in schema_lines if line.startswith('CREATE TABLE `')]
+    # MySQL DDL 隐式提交，复位时只重放原始数据。
+    base_data = '\n'.join(
+        line for line in schema_lines
+        if line.startswith('INSERT INTO `') and line.split('`')[1] not in VERSION_TABLES
+    )
+    seed = VERSIONS_DIR / VERSIONS[version]['seed']
+    statements = [
+        '\n'.join(f'DELETE FROM `{table}`;' for table in tables),
+        base_data,
+        TRAINING_SEED.read_text(encoding='utf-8-sig'),
+        seed.read_text(encoding='utf-8-sig'),
+    ]
     with connect() as connection:
         with connection.cursor() as cursor:
             for sql in statements:
                 cursor.execute(sql)
                 while cursor.nextset():
                     pass
-            cursor.execute('UPDATE erp_training_state SET startup_version = %s WHERE id = 1',
-                           (STARTUP_VERSION,))
+            cursor.execute('UPDATE erp_training_state SET active_version = %s, startup_version = %s WHERE id = 1',
+                           (version, STARTUP_VERSION))
         redis.Redis(host='cache', port=6379).flushdb()
         connection.commit()
 
@@ -85,15 +102,15 @@ class ResetPage(BaseHTTPRequestHandler):
     def page(self, status, version, message=''):
         options = ''.join(
             f'<option value="{version_id}"{" selected" if version_id == version else ""}>'
-            f'{version_id} · {escape(name)}</option>'
-            for version_id, name in VERSIONS.items()
+            f'{version_id} · {escape(entry["version_name"])}</option>'
+            for version_id, entry in VERSIONS.items()
         )
         body = f'''<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{INSTANCE}实例重置</title>
 <style>body{{max-width:34rem;margin:4rem auto;padding:0 1rem;font:1rem system-ui}}form>*{{display:block;margin:1rem 0}}input,select,button{{font:inherit}}</style>
 <h1>{INSTANCE}实例重置</h1>
-<p>当前版本 {version} · {escape(VERSIONS[version])}</p>
+<p>当前版本 {version} · {escape(VERSIONS[version]["version_name"])}</p>
 <p>暂停本实例的测试后执行。重置会恢复初始账号和业务数据，注销当前会话，并清除本实例中新增的单据。</p>
 <p role="status">{escape(message)}</p>
 <form method="post">
@@ -112,7 +129,8 @@ class ResetPage(BaseHTTPRequestHandler):
                 'instance_type': INSTANCE_TYPE,
                 'erp_version': active_version(),
                 'available_versions': [
-                    {'version_id': version_id, 'version_name': name} for version_id, name in VERSIONS.items()
+                    {'version_id': entry['version_id'], 'version_name': entry['version_name']}
+                    for entry in VERSIONS.values()
                 ],
             })
         else:

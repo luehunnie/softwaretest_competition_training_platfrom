@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v08",
-  "version_name": "单据与结存",
+  "version_name": "展会物资联运",
   "base_max_score": 100,
   "extra_bug_point": 1,
   "grade_tiers": [
@@ -50,113 +50,108 @@
     {
       "id": "BUG-03",
       "module": "进销存统计",
-      "category": "business",
+      "category": "ui",
       "severity": "中",
       "priority": "key",
       "title": "总结存金额只显示整数",
-      "sample_code": "FX-PRICE",
-      "summary": "报表汇总损失小数精度，无法与结存明细对账。",
+      "sample_code": "V08-PRICE",
+      "summary": "总结存金额被取整为 140 元，行内金额和接口仍为 140.30 元。",
+      "expected": "该商品本期结存 10 件，结存金额与总结存金额均为 140.30 元。",
+      "actual": "总结存金额被取整为 140 元，行内金额和接口仍为 140.30 元。",
       "reproduction_steps": [
-        "以 trainingadmin 登录功能实例，在进销存统计筛选仓库1和 FX-PRICE，日期覆盖 2026-11-25。",
-        "查看结存明细和页面总结存金额，再用结存金额接口核对。"
+        "用 stocklead 在进销存统计选仓库1，将日期设为 2026-05-13，按条码 V08-PRICE 查询。",
+        "对比行中的结存金额、页顶总结存金额与接口 totalCount。"
       ],
-      "expected": "结存 3 件，单位成本 7.80 元，总结存金额 23.40 元。",
-      "actual": "页面总结存金额 23，明细和接口仍为 23.40 元。",
+      "evidence_hints": [
+        "截图同时保留查询条码、行内金额和页顶汇总。"
+      ],
       "semantic_concepts": [
         [
-          "进销存",
-          "库存结存",
+          "进销存统计",
           "结存报表"
         ],
         [
           "总结存金额",
-          "结存汇总",
-          "库存金额"
+          "结存金额"
         ],
         [
-          "小数丢失",
+          "被取整",
           "整数",
-          "23.40",
-          "23元"
+          "小数位丢失"
         ]
-      ],
-      "evidence_hints": [
-        "FX-PRICE、查询日期、仓库、结存尾部汇总。",
-        "接口 getInOutStockCountMoney 的 totalCount。"
       ]
     },
     {
       "id": "BUG-07",
       "module": "库存预警接口性能",
       "category": "performance",
-      "severity": "中",
+      "severity": "高",
       "priority": "key",
-      "title": "慢样本的 P95 超过 500 毫秒",
-      "sample_code": "FX-WARN-SLOW",
-      "summary": "库存预警业务断言可通过，慢样本响应时间超过验收线。",
+      "title": "慢样本的 P95 超过验收线",
+      "sample_code": "V08-WARN-SLOW",
+      "summary": "慢样本业务响应正确，单次请求注入 800 ms 延迟，P95 超过 580 ms。",
+      "expected": "每轮得到 204 条样本，P95 ≤ 580 ms，错误率 ≤ 1%。",
+      "actual": "慢样本业务响应正确，单次请求注入 800 ms 延迟，P95 超过 580 ms。",
       "reproduction_steps": [
-        "从性能实例正常登录取得该实例的会话标识。",
-        "用 FX-WARN-LOW 单用户执行 3 次回放，再以 5 个虚拟用户、升压 5 秒、每用户 10 次运行 LOW 和 SLOW。",
-        "保存两轮各 50 个样本的 P95、错误率和吞吐量。"
-      ],
-      "expected": "两轮查询均返回正确业务结果，错误率不超过 1%，P95 不超过 500 ms。",
-      "actual": "SLOW 的业务结果正确，P95 超过 500 ms。LOW 用作同负载对照。",
-      "semantic_concepts": [
-        [
-          "性能实例",
-          "库存预警接口",
-          "FX-WARN-SLOW"
-        ],
-        [
-          "P95",
-          "95百分位",
-          "第95百分位"
-        ],
-        [
-          "500ms",
-          "500毫秒",
-          "超时延验收线",
-          "响应慢"
-        ]
+        "在性能实例使用 V08-WARN-LOW 回放，再对 V08-WARN-LOW 和 V08-WARN-SLOW 分别执行等量负载。",
+        "每轮 12 用户，每用户 17 次，渐增 12 秒，记录同一统计口径下的 P95。"
       ],
       "evidence_hints": [
-        "同负载 LOW 和 SLOW 的聚合结果，包含样本数、P95、错误率、吞吐量和单位。",
-        "JMeter 线程组及 LoadRunner 场景或事务截图。"
+        "保留两轮场景设置、JTL 或 Analysis 统计及样本数。"
+      ],
+      "semantic_concepts": [
+        [
+          "库存预警",
+          "findStockWarningCount"
+        ],
+        [
+          "慢样本",
+          "场景",
+          "对照"
+        ],
+        [
+          "P95 超过",
+          "580ms",
+          "580 ms",
+          "580 毫秒",
+          "超时阈值"
+        ]
       ]
     },
     {
       "id": "BUG-08",
       "module": "登录与协作",
       "category": "ui",
-      "severity": "中",
+      "severity": "低",
       "priority": "normal",
-      "title": "销售主管的欢迎栏显示销售专员",
+      "title": "销售主管欢迎栏显示销售专员",
       "sample_code": "saleslead",
-      "summary": "页头把销售主管显示成专员，实际岗位的识别出现偏差。",
+      "summary": "saleslead 的欢迎栏把销售主管显示为 销售专员。",
+      "expected": "欢迎栏分别显示销售主管和销售专员甲。",
+      "actual": "saleslead 的欢迎栏把销售主管显示为 销售专员。",
       "reproduction_steps": [
-        "以 saleslead 正常登录功能实例。",
-        "核对首页欢迎栏和任务书中的销售部岗位。"
-      ],
-      "expected": "显示销售主管。",
-      "actual": "显示销售专员。",
-      "semantic_concepts": [
-        [
-          "saleslead",
-          "销售主管"
-        ],
-        [
-          "欢迎栏",
-          "页头",
-          "显示名称"
-        ],
-        [
-          "销售专员",
-          "岗位显示错误",
-          "角色名称错误"
-        ]
+        "用 saleslead 登录功能实例并读取首页右上角的欢迎栏名称。",
+        "在独立会话以 sales01 登录作对照。"
       ],
       "evidence_hints": [
-        "显示登录账号和首页欢迎栏的截图，遮蔽密码和会话值。"
+        "截图包含右上角欢迎栏和实测显示。"
+      ],
+      "semantic_concepts": [
+        [
+          "登录",
+          "欢迎栏"
+        ],
+        [
+          "saleslead",
+          "销售主管",
+          "岗位名称"
+        ],
+        [
+          "显示为 销售专员",
+          "销售专员",
+          "欢迎栏错误",
+          "岗位错误"
+        ]
       ]
     },
     {
@@ -165,36 +160,31 @@
       "category": "concurrency",
       "severity": "中",
       "priority": "key",
-      "title": "主管审核前销售专员甲已看到已审核",
-      "sample_code": "TR-SALES-COOP",
-      "summary": "未审核订单在不同账号窗口上显示不同状态，影响审核交接。",
+      "title": "审核前销售专员甲看到已审核",
+      "sample_code": "V08-SALES-COOP",
+      "summary": "审核前 sales01 显示已审核，sales02 及主管显示未审核。",
+      "expected": "审核前两人都看到未审核。",
+      "actual": "审核前 sales01 显示已审核，sales02 及主管显示未审核。",
       "reproduction_steps": [
-        "重置后分别以 saleslead、sales01、sales02 在独立窗口登录。",
-        "在 saleslead 操作审核之前，各窗口按 TR-SALES-COOP 重新查询并比较状态。"
+        "审核前，sales01 与 sales02 在独立浏览器会话查询 V08-SALES-COOP。",
+        "对照两名专员的状态和销售主管列表。"
       ],
-      "expected": "基础样本尚未审核，三个窗口均显示未审核。",
-      "actual": "sales01 显示已审核，saleslead 和 sales02 显示未审核。",
+      "evidence_hints": [
+        "记录单号与两窗口的账号和状态。"
+      ],
       "semantic_concepts": [
         [
           "销售订单",
-          "TR-SALES-COOP"
-        ],
-        [
-          "sales01",
-          "销售专员甲"
+          "同一订单"
         ],
         [
           "审核前",
-          "待审核",
-          "未审核"
+          "尚未审核"
         ],
         [
-          "已审核",
-          "提前显示已审核"
+          "显示已审核",
+          "错误显示已审核"
         ]
-      ],
-      "evidence_hints": [
-        "主管和两名专员在审核前的同单号截图。"
       ]
     },
     {
@@ -203,20 +193,22 @@
       "category": "business",
       "severity": "高",
       "priority": "key",
-      "title": "待退金额遗漏其它费用",
-      "sample_code": "FX-RETURN-FEE",
-      "summary": "其它费用未计入待退金额，少算 5.00 元。",
+      "title": "待退金额漏计其它费用",
+      "sample_code": "V08-RETURN-FEE",
+      "summary": "待退金额显示 248.75 元，漏计其它费用 14.45 元。",
+      "expected": "未退款，待退金额为 248.75 + 14.45 = 263.20 元。",
+      "actual": "待退金额显示 248.75 元，漏计其它费用 14.45 元。",
       "reproduction_steps": [
-        "用 purchaselead 在采购退货查询 FX-RETURN-FEE 和 FX-RETURN-ZERO，日期覆盖 2026-11-25。",
-        "记录两笔单据的含税金额、费用和列表待退金额。"
+        "用 purchaselead 在采购退货按 2026-05-13 查询 V08-RETURN-FEE。",
+        "对照列表待退金额和详情的含税合计、其它费用。"
       ],
-      "expected": "有费用单待退 105.00 元，零费用单待退 100.00 元。",
-      "actual": "有费用单的费用列仍为 5.00 元，两笔待退金额均为 100.00 元。",
+      "evidence_hints": [
+        "查询条件、待退金额和单据详情。"
+      ],
       "semantic_concepts": [
         [
           "采购退货",
-          "采购退款",
-          "FX-RETURN-FEE"
+          "待退金额"
         ],
         [
           "其它费用",
@@ -224,17 +216,10 @@
           "附加费用"
         ],
         [
-          "漏算",
-          "未包含",
-          "忽略费用"
-        ],
-        [
-          "100.00",
-          "两笔相同"
+          "漏计",
+          "未计入",
+          "忽略"
         ]
-      ],
-      "evidence_hints": [
-        "有费用及零费用单的列表截图，含费用和两笔待退金额。"
       ]
     },
     {
@@ -243,33 +228,33 @@
       "category": "api",
       "severity": "中",
       "priority": "key",
-      "title": "功能实例建议入库量多算 1 件",
-      "sample_code": "FX-WARN-LOW",
-      "summary": "建议补货量大于安全库存的实际差额。",
+      "title": "低于下限时建议入库量多算一件",
+      "sample_code": "V08-WARN-LOW",
+      "summary": "建议入库量多算一件，lowCritical 变为 9。",
+      "expected": "预警一条，建议入库 8 件。",
+      "actual": "建议入库量多算一件，lowCritical 变为 9。",
       "reproduction_steps": [
-        "在功能实例正常登录，用 Postman 查询 findStockWarningCount。",
-        "参数为 currentPage=1、pageSize=10、depotId=14、mpList 为空、materialParam=FX-WARN-LOW，核对行内建议入库量。"
+        "用 stocklead 在库存预警按仓库1和条码 V08-WARN-LOW 查询。",
+        "用仓库1参数 depotId=14 调 findStockWarningCount，materialParam=V08-WARN-LOW，不传 mpList。"
       ],
-      "expected": "现存 9、下限 10，total=1 且 lowCritical=1。",
-      "actual": "现存和下限数值正确，total=1，lowCritical=2。",
+      "evidence_hints": [
+        "页面建议入库量与 API 中 lowCritical。"
+      ],
       "semantic_concepts": [
         [
           "库存预警",
-          "FX-WARN-LOW"
+          "findStockWarningCount"
         ],
         [
           "建议入库",
-          "补货数量",
-          "lowCritical"
+          "lowCritical",
+          "低于下限"
         ],
         [
-          "多算1件",
-          "补货2件",
-          "lowCritical=2"
+          "多算一件",
+          "多建议一件",
+          "lowCritical=9"
         ]
-      ],
-      "evidence_hints": [
-        "在功能实例保留请求和响应，含现存量、下限和 lowCritical，遮蔽会话值。"
       ]
     }
   ],
@@ -421,18 +406,17 @@
               "concept_groups": [
                 [
                   "登录",
-                  "岗位名称",
                   "欢迎栏"
                 ],
                 [
-                  "TR-SALES-COOP",
-                  "销售订单",
-                  "同一单据"
+                  "V08-SALES-COOP",
+                  "V08-SALES-CTRL",
+                  "销售订单"
                 ],
                 [
                   "审核",
-                  "同时查询",
-                  "状态"
+                  "状态",
+                  "同时查询"
                 ]
               ],
               "min_groups": 2
@@ -442,8 +426,8 @@
               "name": "采购入库和明细",
               "concept_groups": [
                 [
-                  "采购入库",
-                  "TR-PUR-IN"
+                  "V08-PUR-IN",
+                  "采购入库"
                 ],
                 [
                   "仓库",
@@ -458,19 +442,17 @@
               "name": "采购退货有费用和零费用",
               "concept_groups": [
                 [
-                  "采购退货",
-                  "待退金额"
-                ],
-                [
-                  "FX-RETURN-FEE",
-                  "附加费用",
+                  "V08-RETURN-FEE",
                   "其它费用",
                   "其他费用"
                 ],
                 [
-                  "FX-RETURN-ZERO",
-                  "零费用",
-                  "零附加费用"
+                  "V08-RETURN-ZERO",
+                  "零费用"
+                ],
+                [
+                  "采购退货",
+                  "待退金额"
                 ]
               ],
               "min_groups": 2
@@ -480,16 +462,18 @@
               "name": "库存预警边界",
               "concept_groups": [
                 [
-                  "FX-WARN-LOW",
+                  "V08-WARN-LOW",
                   "低于下限"
                 ],
                 [
-                  "FX-WARN-EQ",
+                  "V08-WARN-EQ",
                   "等于下限"
                 ],
                 [
-                  "FX-WARN-HIGH",
-                  "高于下限"
+                  "V08-WARN-HIGH",
+                  "安全区间",
+                  "V08-WARN-OVER",
+                  "高于上限"
                 ]
               ],
               "min_groups": 2
@@ -504,9 +488,9 @@
                   "结存"
                 ],
                 [
-                  "FX-PRICE",
+                  "V08-PRICE",
                   "总结存金额",
-                  "23.40"
+                  "140.30"
                 ]
               ],
               "min_groups": 2
@@ -516,7 +500,7 @@
               "name": "入库审核和反审核",
               "concept_groups": [
                 [
-                  "TR-IN-AUDIT",
+                  "V08-IN-AUDIT",
                   "其它入库",
                   "入库审核"
                 ],
@@ -526,8 +510,8 @@
                 ],
                 [
                   "库存",
-                  "26",
-                  "28"
+                  "77",
+                  "86"
                 ]
               ],
               "min_groups": 2
@@ -537,7 +521,7 @@
               "name": "出库审核和反审核",
               "concept_groups": [
                 [
-                  "TR-OUT-AUDIT",
+                  "V08-OUT-AUDIT",
                   "其它出库",
                   "出库审核"
                 ],
@@ -546,9 +530,9 @@
                   "反审核"
                 ],
                 [
-                  "库存",
-                  "26",
-                  "25"
+                  "库存不足",
+                  "超库存",
+                  "78"
                 ]
               ],
               "min_groups": 2
@@ -558,7 +542,7 @@
               "name": "仓库调拨守恒",
               "concept_groups": [
                 [
-                  "TR-TRANSFER",
+                  "V08-TRANSFER",
                   "调拨"
                 ],
                 [
@@ -572,7 +556,7 @@
                 [
                   "合计不变",
                   "守恒",
-                  "29"
+                  "87"
                 ]
               ],
               "min_groups": 3
@@ -582,13 +566,13 @@
               "name": "销售出库和金额",
               "concept_groups": [
                 [
-                  "TR-SALE-OUT",
+                  "V08-SALE-OUT",
                   "销售出库"
                 ],
                 [
                   "客户",
-                  "36.00",
-                  "出库数量"
+                  "出库数量",
+                  "232.70"
                 ]
               ],
               "min_groups": 2
@@ -598,7 +582,7 @@
               "name": "销售退货回仓",
               "concept_groups": [
                 [
-                  "TR-SALE-RET",
+                  "V08-SALE-RET",
                   "销售退货"
                 ],
                 [
@@ -614,7 +598,7 @@
               "name": "收入单列表及详情",
               "concept_groups": [
                 [
-                  "TR-FIN-IN",
+                  "V08-FIN-IN",
                   "收入单"
                 ],
                 [
@@ -630,8 +614,12 @@
               "name": "支出单列表及详情",
               "concept_groups": [
                 [
-                  "TR-FIN-OUT",
+                  "V08-FIN-OUT",
                   "支出单"
+                ],
+                [
+                  "V08-FIN-OUT-INT",
+                  "整数支出"
                 ],
                 [
                   "详情",
@@ -651,7 +639,7 @@
                 ],
                 [
                   "条码",
-                  "TR-STOCK-01"
+                  "V08-STOCK-01"
                 ],
                 [
                   "单位",
@@ -1018,11 +1006,10 @@
               "name": "有费用退货",
               "concept_groups": [
                 [
-                  "FX-RETURN-FEE"
+                  "V08-RETURN-FEE"
                 ],
                 [
-                  "105.00",
-                  "105"
+                  "263.20"
                 ],
                 [
                   "assert",
@@ -1035,11 +1022,10 @@
               "name": "零费用退货",
               "concept_groups": [
                 [
-                  "FX-RETURN-ZERO"
+                  "V08-RETURN-ZERO"
                 ],
                 [
-                  "100.00",
-                  "100"
+                  "248.75"
                 ],
                 [
                   "assert",
@@ -1052,13 +1038,13 @@
               "name": "库存三组边界",
               "concept_groups": [
                 [
-                  "FX-WARN-LOW"
+                  "V08-WARN-LOW"
                 ],
                 [
-                  "FX-WARN-EQ"
+                  "V08-WARN-EQ"
                 ],
                 [
-                  "FX-WARN-HIGH"
+                  "V08-WARN-HIGH"
                 ],
                 [
                   "建议入库",
@@ -1071,11 +1057,10 @@
               "name": "结存数量与金额",
               "concept_groups": [
                 [
-                  "FX-PRICE"
+                  "V08-PRICE"
                 ],
                 [
-                  "23.40",
-                  "23.4"
+                  "140.30"
                 ],
                 [
                   "总结存",
@@ -1243,6 +1228,12 @@
                 [
                   "X-Access-Token",
                   "ERP_TOKEN"
+                ],
+                [
+                  "V08-WARN-LOW"
+                ],
+                [
+                  "V08-WARN-SLOW"
                 ]
               ]
             }
@@ -1270,8 +1261,15 @@
                   "findStockWarningCount"
                 ],
                 [
+                  "web_reg_save_param_json",
                   "web_reg_find",
                   "响应检查"
+                ],
+                [
+                  "V08-WARN-LOW"
+                ],
+                [
+                  "V08-WARN-SLOW"
                 ]
               ]
             }
@@ -1369,19 +1367,16 @@
           "required_checks": [
             {
               "id": "A11-rule",
-              "name": "结算函数与优惠门槛",
+              "name": "本套静态方法及实现",
               "concept_groups": [
                 [
-                  "SettlementRule",
-                  "amount"
+                  "TransferQuotaRule"
                 ],
                 [
-                  "50000"
+                  "maxTransfer"
                 ],
                 [
-                  "Math.max",
-                  "实付归零",
-                  "不低于0"
+                  "static"
                 ]
               ]
             },
@@ -1401,17 +1396,15 @@
             },
             {
               "id": "A11-rounding",
-              "name": "门槛取整与优惠券",
+              "name": "边界输入及返回值断言",
               "concept_groups": [
                 [
-                  "49999"
+                  "assertEquals",
+                  "assertTrue",
+                  "assertFalse"
                 ],
                 [
-                  "50010"
-                ],
-                [
-                  "47508",
-                  "优惠券"
+                  "maxTransfer"
                 ]
               ]
             }
@@ -1424,17 +1417,24 @@
           "kind": "semantic_concepts",
           "concept_groups": [
             [
-              "数量",
-              "qty"
+              "stock",
+              "调出仓库存"
             ],
             [
-              "单价",
-              "priceCents"
+              "reserved",
+              "已预留"
             ],
             [
-              "券额",
-              "优惠券",
-              "discountCents"
+              "safetyStock",
+              "安全保留"
+            ],
+            [
+              "destinationFree",
+              "调入仓剩余容量"
+            ],
+            [
+              "packSize",
+              "每箱"
             ],
             [
               "预期",
@@ -1446,7 +1446,7 @@
               "通过"
             ]
           ],
-          "min_groups": 4
+          "min_groups": 6
         },
         {
           "id": "A11-evidence",
@@ -1554,13 +1554,13 @@
                   "findStockWarningCount"
                 ],
                 [
-                  "FX-WARN-LOW"
+                  "V08-WARN-LOW"
                 ],
                 [
-                  "FX-WARN-EQ"
+                  "V08-WARN-EQ"
                 ],
                 [
-                  "FX-WARN-HIGH"
+                  "V08-WARN-HIGH"
                 ],
                 [
                   "lowCritical",
@@ -1576,7 +1576,7 @@
                   "getInOutStockCountMoney"
                 ],
                 [
-                  "FX-PRICE"
+                  "V08-PRICE"
                 ],
                 [
                   "totalStock"
@@ -1668,5 +1668,259 @@
         }
       ]
     }
-  ]
+  ],
+  "artifact_specs": {
+    "business_date": "2026-05-13",
+    "A7": {
+      "base_url": "http://127.0.10.1:13000",
+      "tasks": [
+        {
+          "id": "A7-T1",
+          "kind": "purchase_return",
+          "page": "/bill/purchase_back",
+          "sample_code": "V08-RETURN-FEE",
+          "expected": {
+            "need_back_money": "263.20",
+            "other_money": "14.45"
+          }
+        },
+        {
+          "id": "A7-T2",
+          "kind": "purchase_return",
+          "page": "/bill/purchase_back",
+          "sample_code": "V08-RETURN-ZERO",
+          "expected": {
+            "need_back_money": "248.75",
+            "other_money": "0.00"
+          }
+        },
+        {
+          "id": "A7-T3",
+          "kind": "warning_boundaries",
+          "page": "/report/stock_warning_report",
+          "samples": [
+            {
+              "sample_code": "V08-WARN-LOW",
+              "expected_total": 1,
+              "current_number": 23,
+              "low_safe_stock": 31,
+              "high_safe_stock": 99,
+              "low_critical": 8
+            },
+            {
+              "sample_code": "V08-WARN-EQ",
+              "expected_total": 0,
+              "current_number": 31,
+              "low_safe_stock": 31,
+              "high_safe_stock": 99
+            },
+            {
+              "sample_code": "V08-WARN-HIGH",
+              "expected_total": 0,
+              "current_number": 32,
+              "low_safe_stock": 31,
+              "high_safe_stock": 99
+            }
+          ]
+        },
+        {
+          "id": "A7-T4",
+          "kind": "inventory_value",
+          "page": "/report/in_out_stock_report",
+          "sample_code": "V08-PRICE",
+          "expected": {
+            "total_stock": 10,
+            "total_count": "140.30"
+          }
+        }
+      ]
+    },
+    "A9": {
+      "base_url": "http://127.0.20.1:13000/jshERP-boot",
+      "method": "GET",
+      "path": "/depotItem/findStockWarningCount",
+      "query": {
+        "currentPage": 1,
+        "pageSize": 10,
+        "depotId": 14
+      },
+      "control_sample": {
+        "sample_code": "V08-WARN-LOW",
+        "expected_total": 1,
+        "current_number": 23,
+        "low_safe_stock": 31,
+        "high_safe_stock": 99,
+        "low_critical": 8
+      },
+      "slow_sample": {
+        "sample_code": "V08-WARN-SLOW",
+        "expected_total": 1,
+        "current_number": 23,
+        "low_safe_stock": 31,
+        "high_safe_stock": 99,
+        "low_critical": 8
+      },
+      "slow_sample_delay_ms": 800,
+      "users": 12,
+      "iterations": 17,
+      "ramp_up_seconds": 12,
+      "replay_users": 1,
+      "replay_iterations": 3,
+      "p95_limit_ms": 580,
+      "max_error_rate_pct": 1,
+      "sample_count": 204
+    },
+    "A11": {
+      "class_name": "TransferQuotaRule",
+      "method_name": "maxTransfer",
+      "language": "Java",
+      "framework": "JUnit 4",
+      "return_type": "int",
+      "parameters": [
+        {
+          "type": "int",
+          "name": "stock",
+          "valid_range": "调出仓库存 0 至 100000 件"
+        },
+        {
+          "type": "int",
+          "name": "reserved",
+          "valid_range": "已预留 0 至 100000 件"
+        },
+        {
+          "type": "int",
+          "name": "safetyStock",
+          "valid_range": "安全保留 0 至 100000 件"
+        },
+        {
+          "type": "int",
+          "name": "destinationFree",
+          "valid_range": "调入仓剩余容量 0 至 100000 件"
+        },
+        {
+          "type": "int",
+          "name": "packSize",
+          "valid_range": "每箱 1 至 100 件"
+        }
+      ],
+      "rules": [
+        "调出可用量等于库存扣掉预留与安全保留后取不小于 0 的值。",
+        "在可用量与调入仓剩余容量中取较小值，向下取整到整箱，返回可调拨件数。"
+      ],
+      "boundary_cases": [
+        {
+          "id": "closesBelowOneCase",
+          "arguments_java": "25, 10, 10, 25, 6",
+          "expected": 0
+        },
+        {
+          "id": "exactlyOneCase",
+          "arguments_java": "26, 10, 10, 25, 6",
+          "expected": 6
+        },
+        {
+          "id": "destinationIsLimiting",
+          "arguments_java": "64, 12, 7, 23, 8",
+          "expected": 16
+        },
+        {
+          "id": "sourceIsLimiting",
+          "arguments_java": "45, 12, 7, 64, 8",
+          "expected": 24
+        },
+        {
+          "id": "coversOverReservation",
+          "arguments_java": "3, 6, 0, 12, 1",
+          "expected": 0
+        },
+        {
+          "id": "rejectsZeroPack",
+          "arguments_java": "8, 2, 2, 9, 0",
+          "throws": "IllegalArgumentException"
+        }
+      ]
+    },
+    "A13": {
+      "base_url": "http://127.0.10.1:13000/jshERP-boot",
+      "token_header": "X-Access-Token",
+      "requests": [
+        {
+          "id": "A13-T1",
+          "method": "GET",
+          "path": "/depotItem/findStockWarningCount",
+          "sample_code": "V08-WARN-LOW",
+          "query": {
+            "currentPage": 1,
+            "pageSize": 10,
+            "depotId": 14,
+            "materialParam": "V08-WARN-LOW"
+          },
+          "assertions": {
+            "http_status": 200,
+            "code": 200,
+            "data.total": 1,
+            "data.rows.length": 1,
+            "data.rows[0].barCode": "V08-WARN-LOW",
+            "data.rows[0].currentNumber": 23,
+            "data.rows[0].lowSafeStock": 31,
+            "data.rows[0].highSafeStock": 99,
+            "data.rows[0].lowCritical": 8
+          }
+        },
+        {
+          "id": "A13-T2",
+          "method": "GET",
+          "path": "/depotItem/findStockWarningCount",
+          "sample_code": "V08-WARN-EQ",
+          "query": {
+            "currentPage": 1,
+            "pageSize": 10,
+            "depotId": 14,
+            "materialParam": "V08-WARN-EQ"
+          },
+          "assertions": {
+            "http_status": 200,
+            "code": 200,
+            "data.total": 0,
+            "data.rows.length": 0
+          }
+        },
+        {
+          "id": "A13-T3",
+          "method": "GET",
+          "path": "/depotItem/findStockWarningCount",
+          "sample_code": "V08-WARN-HIGH",
+          "query": {
+            "currentPage": 1,
+            "pageSize": 10,
+            "depotId": 14,
+            "materialParam": "V08-WARN-HIGH"
+          },
+          "assertions": {
+            "http_status": 200,
+            "code": 200,
+            "data.total": 0,
+            "data.rows.length": 0
+          }
+        },
+        {
+          "id": "A13-T4",
+          "method": "GET",
+          "path": "/depotItem/getInOutStockCountMoney",
+          "sample_code": "V08-PRICE",
+          "query": {
+            "depotIds": "14",
+            "endTime": "2026-05-13",
+            "materialParam": "V08-PRICE"
+          },
+          "assertions": {
+            "http_status": 200,
+            "code": 200,
+            "data.totalStock": 10,
+            "data.totalCount": 140.3
+          }
+        }
+      ]
+    }
+  }
 }

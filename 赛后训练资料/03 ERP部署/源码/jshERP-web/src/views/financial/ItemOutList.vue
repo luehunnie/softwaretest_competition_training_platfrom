@@ -142,7 +142,7 @@
               </a-popconfirm>
             </span>
             <template slot="expenseAmount" slot-scope="amount, record">
-              {{ $store.state.trainingFlags.expenseAmountRound && record.billNo === 'TR-FIN-OUT' ? Number(amount).toFixed(0) : amount }}
+              {{ Number(amount).toFixed($store.state.trainingFlags.expenseAmountRound && record.billNo === $store.state.trainingFlags.expenseBillNo ? 0 : 2) }}
             </template>
             <template slot="customRenderStatus" slot-scope="status">
               <a-tag v-if="status == '0'" color="red">未审核</a-tag>

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v04",
-  "version_name": "采购与销售",
+  "version_name": "餐饮连锁周结",
   "defect_ids": [
     "BUG-01",
     "BUG-07",
@@ -15,7 +15,7 @@
       "displayName": "销售专员"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-CTRL",
+      "billNo": "V04-SALES-CTRL",
       "loginName": "sales02",
       "from": "1",
       "to": "9"
@@ -23,10 +23,20 @@
     "purchaseReturnFee": "subtract",
     "stockTotalRound": false,
     "incomeAmountShift": false,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "V04-RETURN-FEE",
+    "stockTotalCode": "V04-PRICE",
+    "incomeBillNo": "V04-FIN-IN",
+    "expenseBillNo": "V04-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "warn_within_safe_range",
-    "slowSampleDelayMs": 800
-  }
+    "slowSampleDelayMs": 800,
+    "warningLowCode": "V04-WARN-LOW",
+    "warningEqCode": "V04-WARN-EQ",
+    "warningHighCode": "V04-WARN-HIGH",
+    "slowSampleCode": "V04-WARN-SLOW"
+  },
+  "business_date": "2026-09-23",
+  "scenario": "餐饮连锁集中采购餐具，门店要对齐周结收入、配送与采购退货。"
 }

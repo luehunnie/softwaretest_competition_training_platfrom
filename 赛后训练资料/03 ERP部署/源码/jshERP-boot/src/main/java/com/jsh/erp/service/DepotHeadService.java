@@ -750,7 +750,6 @@ public class DepotHeadService {
         boolean forceApprovalFlag = systemConfigService.getForceApprovalFlag();
         boolean minusStockFlag = systemConfigService.getMinusStockFlag();
         boolean inOutManageFlag = systemConfigService.getInOutManageFlag();
-        List<Long> dhIds = new ArrayList<>();
         List<String> noList = new ArrayList<>();
         List<Long> ids = StringUtil.strToLongList(depotHeadIDs);
         for(Long id: ids) {
@@ -758,7 +757,6 @@ public class DepotHeadService {
             if("0".equals(status)){
                 //进行反审核操作
                 if("1".equals(depotHead.getStatus()) && "0".equals(depotHead.getPurchaseStatus())) {
-                    dhIds.add(id);
                     noList.add(depotHead.getNumber());
                 } else if("2".equals(depotHead.getPurchaseStatus())) {
                     throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_PURCHASE_STATUS_TWO_CODE,
@@ -773,56 +771,33 @@ public class DepotHeadService {
             } else if("1".equals(status)){
                 //进行审核操作
                 if("0".equals(depotHead.getStatus())) {
-                    dhIds.add(id);
                     noList.add(depotHead.getNumber());
                 } else {
                     throw new BusinessRunTimeException(ExceptionConstants.DEPOT_HEAD_UN_AUDIT_TO_AUDIT_FAILED_CODE,
                             String.format(ExceptionConstants.DEPOT_HEAD_UN_AUDIT_TO_AUDIT_FAILED_MSG));
                 }
+                if(forceApprovalFlag && !minusStockFlag && "出库".equals(depotHead.getType())
+                        && depotItemService.checksOutboundStock(depotHead.getSubType(), inOutManageFlag)) {
+                    depotItemService.checkMaterialStock(depotHead.getNumber(), id);
+                }
+            } else {
+                continue;
             }
-            // 开启强审核，并且没有开启负库存：
-            // 1、开启出入库管理，销售出库和采购退货单据审核的时候不做校验，其它出库做校验；
-            // 2、未开启出入库管理，销售出库、采购退货和其它出库单据审核的时候都做校验。
-            if("1".equals(status)) {
-                if(forceApprovalFlag && !minusStockFlag) {
-                    if(inOutManageFlag) {
-                        if("出库".equals(depotHead.getType()) && "其它".equals(depotHead.getSubType())) {
-                            //校验单据中的商品库存是否不足
-                            depotItemService.checkMaterialStock(depotHead.getNumber(), depotHead.getId());
-                        }
-                    } else {
-                        if(("出库".equals(depotHead.getType()) && "销售".equals(depotHead.getSubType()))
-                            || ("出库".equals(depotHead.getType()) && "采购退货".equals(depotHead.getSubType()))
-                            || "出库".equals(depotHead.getType()) && "其它".equals(depotHead.getSubType())) {
-                            //校验单据中的商品库存是否不足
-                            depotItemService.checkMaterialStock(depotHead.getNumber(), depotHead.getId());
-                        }
-                    }
+            DepotHead change = new DepotHead();
+            change.setId(id);
+            change.setStatus(status);
+            result += depotHeadMapper.updateByPrimaryKeySelective(change);
+            if(forceApprovalFlag) {
+                for (DepotItem depotItem : depotItemService.getListByHeaderId(id)) {
+                    depotItemService.updateCurrentStock(depotItem);
                 }
             }
         }
-        if(!dhIds.isEmpty()) {
-            DepotHead depotHead = new DepotHead();
-            depotHead.setStatus(status);
-            DepotHeadExample example = new DepotHeadExample();
-            example.createCriteria().andIdIn(dhIds);
-            result = depotHeadMapper.updateByExampleSelective(depotHead, example);
-            //更新当前库存
-            if(systemConfigService.getForceApprovalFlag()) {
-                for(Long dhId: dhIds) {
-                    List<DepotItem> list = depotItemService.getListByHeaderId(dhId);
-                    for (DepotItem depotItem : list) {
-                        depotItemService.updateCurrentStock(depotItem);
-                    }
-                }
-            }
-            //记录日志
-            if(!noList.isEmpty() && ("0".equals(status) || "1".equals(status))) {
-                String statusStr = status.equals("1")?"[审核]":"[反审核]";
-                logService.insertLog("单据",
-                        new StringBuffer(statusStr).append(String.join(", ", noList)).toString(),
-                        ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest());
-            }
+        if(!noList.isEmpty()) {
+            String statusStr = status.equals("1")?"[审核]":"[反审核]";
+            User user = userService.getCurrentUser();
+            logService.insertLogWithUserId(user.getId(), user.getTenantId(), "单据", statusStr + String.join(", ", noList),
+                    ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest());
         }
         return result;
     }

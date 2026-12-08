@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v01",
-  "version_name": "基础联调",
+  "version_name": "综合商贸联调",
   "defect_ids": [
     "BUG-01",
     "BUG-02",
@@ -25,10 +25,20 @@
     "purchaseReturnFee": "subtract",
     "stockTotalRound": true,
     "incomeAmountShift": true,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "FX-RETURN-FEE",
+    "stockTotalCode": "FX-PRICE",
+    "incomeBillNo": "TR-FIN-IN",
+    "expenseBillNo": "TR-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "include_equal_low",
-    "slowSampleDelayMs": 700
-  }
+    "slowSampleDelayMs": 700,
+    "warningLowCode": "FX-WARN-LOW",
+    "warningEqCode": "FX-WARN-EQ",
+    "warningHighCode": "FX-WARN-HIGH",
+    "slowSampleCode": "FX-WARN-SLOW"
+  },
+  "business_date": "2026-11-25",
+  "scenario": "商贸门店到货后需核对采购退货、分仓结存及收支。"
 }

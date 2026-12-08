@@ -198,13 +198,17 @@ public interface DepotItemMapperEx {
             @Param("materialParam") String materialParam,
             @Param("depotList") List<Long> depotList,
             @Param("categoryList") List<Long> categoryList,
-            @Param("warningMode") String warningMode);
+            @Param("warningMode") String warningMode,
+            @Param("warningEqCode") String warningEqCode,
+            @Param("warningHighCode") String warningHighCode);
 
     int findStockWarningCountTotal(
             @Param("materialParam") String materialParam,
             @Param("depotList") List<Long> depotList,
             @Param("categoryList") List<Long> categoryList,
-            @Param("warningMode") String warningMode);
+            @Param("warningMode") String warningMode,
+            @Param("warningEqCode") String warningEqCode,
+            @Param("warningHighCode") String warningHighCode);
 
     BigDecimal getFinishNumber(
             @Param("meId") Long meId,

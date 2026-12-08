@@ -1,42 +1,42 @@
 {
   "schema_version": "1.0",
   "version_id": "v07",
-  "version_name": "仓库协作",
+  "version_name": "汽修配件调拨",
   "defects": [
     {
       "id": "BUG-04",
       "module": "登录与协作",
       "category": "ui",
-      "severity": "中",
+      "severity": "低",
       "priority": "normal",
-      "title": "采购专员甲的欢迎栏显示占位名称",
+      "title": "采购专员甲欢迎栏显示训练显示占位",
       "sample_code": "purchase01",
-      "summary": "欢迎栏无法确认当前采购专员身份。",
+      "summary": "purchase01 的欢迎栏把采购专员甲显示为 训练显示占位。",
+      "expected": "欢迎栏分别显示采购专员甲和采购专员乙。",
+      "actual": "purchase01 的欢迎栏把采购专员甲显示为 训练显示占位。",
       "reproduction_steps": [
-        "用 purchase01 在功能实例正常登录并查看首页右上欢迎栏。",
-        "用独立浏览器配置登录 purchase02 对照。"
-      ],
-      "expected": "purchase01 的欢迎栏显示采购专员甲。",
-      "actual": "purchase01 显示训练显示占位。purchase02 显示采购专员乙。",
-      "semantic_concepts": [
-        [
-          "采购专员甲",
-          "purchase01"
-        ],
-        [
-          "欢迎栏",
-          "页头",
-          "昵称",
-          "显示名称"
-        ],
-        [
-          "训练显示占位",
-          "占位名称",
-          "身份不一致"
-        ]
+        "用 purchase01 登录功能实例并读取首页右上角的欢迎栏名称。",
+        "在独立会话以 purchase02 登录作对照。"
       ],
       "evidence_hints": [
-        "登录账号和欢迎栏截图，遮蔽密码及会话值。"
+        "截图包含右上角欢迎栏和实测显示。"
+      ],
+      "semantic_concepts": [
+        [
+          "登录",
+          "欢迎栏"
+        ],
+        [
+          "purchase01",
+          "采购专员甲",
+          "岗位名称"
+        ],
+        [
+          "显示为 训练显示占位",
+          "训练显示占位",
+          "欢迎栏错误",
+          "岗位错误"
+        ]
       ]
     },
     {
@@ -46,116 +46,102 @@
       "severity": "中",
       "priority": "key",
       "title": "审核后销售专员乙仍看到未审核",
-      "sample_code": "TR-SALES-COOP",
-      "summary": "同一销售订单的状态因查看账号不同而冲突。",
+      "sample_code": "V07-SALES-COOP",
+      "summary": "审核后 sales01 显示已审核，sales02 仍显示未审核。",
+      "expected": "审核后两人都看到已审核。",
+      "actual": "审核后 sales01 显示已审核，sales02 仍显示未审核。",
       "reproduction_steps": [
-        "在独立浏览器配置中分别登录 saleslead、sales01、sales02。",
-        "saleslead 审核 TR-SALES-COOP，另外两名专员按此编号重新查询，再查 TR-SALES-CTRL。"
+        "saleslead 审核 V07-SALES-COOP，sales01 与 sales02 在独立会话重新查询该单。",
+        "记录审核后两端显示。"
       ],
-      "expected": "审核成功后两个窗口均显示已审核。",
-      "actual": "sales01 显示已审核，sales02 仍显示未审核。TR-SALES-CTRL 两边均为已审核。",
+      "evidence_hints": [
+        "记录主管审核时间、专员账号、单号和状态。"
+      ],
       "semantic_concepts": [
         [
           "销售订单",
-          "TR-SALES-COOP"
+          "同一订单"
         ],
         [
-          "sales02",
-          "销售专员乙",
-          "两个窗口"
+          "审核后",
+          "主管审核"
         ],
         [
-          "审核成功",
-          "已审核"
-        ],
-        [
-          "未审核",
-          "状态未更新",
-          "状态不一致"
+          "仍显示未审核",
+          "审核后仍未审核"
         ]
-      ],
-      "evidence_hints": [
-        "主管审核成功和两名专员按同一编号重新查询的截图。",
-        "标明三个账号和操作先后。"
       ]
     },
     {
       "id": "BUG-07",
       "module": "库存预警接口性能",
       "category": "performance",
-      "severity": "中",
+      "severity": "高",
       "priority": "key",
-      "title": "慢样本的 P95 超过 500 毫秒",
-      "sample_code": "FX-WARN-SLOW",
-      "summary": "库存预警业务断言可通过，慢样本响应时间超过验收线。",
+      "title": "慢样本的 P95 超过验收线",
+      "sample_code": "V07-WARN-SLOW",
+      "summary": "慢样本业务响应正确，单次请求注入 750 ms 延迟，P95 超过 540 ms。",
+      "expected": "每轮得到 176 条样本，P95 ≤ 540 ms，错误率 ≤ 1%。",
+      "actual": "慢样本业务响应正确，单次请求注入 750 ms 延迟，P95 超过 540 ms。",
       "reproduction_steps": [
-        "从性能实例正常登录取得该实例的会话标识。",
-        "用 FX-WARN-LOW 单用户执行 3 次回放，再以 5 个虚拟用户、升压 5 秒、每用户 10 次运行 LOW 和 SLOW。",
-        "保存两轮各 50 个样本的 P95、错误率和吞吐量。"
-      ],
-      "expected": "两轮查询均返回正确业务结果，错误率不超过 1%，P95 不超过 500 ms。",
-      "actual": "SLOW 的业务结果正确，P95 超过 500 ms。LOW 用作同负载对照。",
-      "semantic_concepts": [
-        [
-          "性能实例",
-          "库存预警接口",
-          "FX-WARN-SLOW"
-        ],
-        [
-          "P95",
-          "95百分位",
-          "第95百分位"
-        ],
-        [
-          "500ms",
-          "500毫秒",
-          "超时延验收线",
-          "响应慢"
-        ]
+        "在性能实例使用 V07-WARN-LOW 回放，再对 V07-WARN-LOW 和 V07-WARN-SLOW 分别执行等量负载。",
+        "每轮 11 用户，每用户 16 次，渐增 11 秒，记录同一统计口径下的 P95。"
       ],
       "evidence_hints": [
-        "同负载 LOW 和 SLOW 的聚合结果，包含样本数、P95、错误率、吞吐量和单位。",
-        "JMeter 线程组及 LoadRunner 场景或事务截图。"
+        "保留两轮场景设置、JTL 或 Analysis 统计及样本数。"
+      ],
+      "semantic_concepts": [
+        [
+          "库存预警",
+          "findStockWarningCount"
+        ],
+        [
+          "慢样本",
+          "场景",
+          "对照"
+        ],
+        [
+          "P95 超过",
+          "540ms",
+          "540 ms",
+          "540 毫秒",
+          "超时阈值"
+        ]
       ]
     },
     {
       "id": "BUG-12",
       "module": "支出结算",
       "category": "business",
-      "severity": "高",
+      "severity": "中",
       "priority": "key",
-      "title": "支出单列表把 7.80 元取整为 8 元",
-      "sample_code": "TR-FIN-OUT",
-      "summary": "列表金额精度和支出明细不同，影响账户结算核对。",
+      "title": "支出单列表把小数支出取整",
+      "sample_code": "V07-FIN-OUT",
+      "summary": "列表金额取整显示 22 元，详情保留 22.02 元。",
+      "expected": "列表和详情均显示 22.02 元。",
+      "actual": "列表金额取整显示 22 元，详情保留 22.02 元。",
       "reproduction_steps": [
-        "用 finlead 进入支出单，日期设为覆盖 2026-11-25，查询 TR-FIN-OUT。",
-        "从列表打开查看，与账户1和支出金额比较。"
+        "用 finlead 在支出单按 2026-06-17 查询 V07-FIN-OUT 并打开详情。",
+        "与账户统计的支出发生额以及整数样本 V07-FIN-OUT-INT 对照。"
       ],
-      "expected": "列表和单据详情中账户1的金额为 7.80 元。",
-      "actual": "列表显示 8 元，单据详情保留 7.80 元。",
+      "evidence_hints": [
+        "单号、列表支出金额与详情。"
+      ],
       "semantic_concepts": [
         [
           "支出单",
-          "支出结算",
-          "TR-FIN-OUT"
+          "支出结算"
         ],
         [
-          "列表",
-          "表格"
+          "小数支出",
+          "小数",
+          "列表金额"
         ],
         [
           "取整",
-          "四舍五入",
-          "8元"
-        ],
-        [
-          "明细",
-          "详情",
-          "7.80"
+          "整数",
+          "小数位丢失"
         ]
-      ],
-      "evidence_hints": [
-        "同一账户和单号的支出单列表及详情截图。"
       ]
     },
     {
@@ -164,34 +150,33 @@
       "category": "api",
       "severity": "中",
       "priority": "key",
-      "title": "安全区间内的样本产生预警",
-      "sample_code": "FX-WARN-HIGH",
-      "summary": "安全区间内的库存产生多余的告警记录。",
+      "title": "安全区间内的商品出现预警",
+      "sample_code": "V07-WARN-HIGH",
+      "summary": "安全区间内仍然预警，列表有一行，接口误报 total=1。",
+      "expected": "现存 29 位于安全区间，预警 0 条。",
+      "actual": "安全区间内仍然预警，列表有一行，接口误报 total=1。",
       "reproduction_steps": [
-        "在功能实例正常登录，用 Postman 查询 findStockWarningCount。",
-        "参数为 currentPage=1、pageSize=10、depotId=14、mpList 为空、materialParam=FX-WARN-HIGH，对照库存与上下限。"
+        "用 stocklead 在库存预警按仓库1和条码 V07-WARN-HIGH 查询。",
+        "用仓库1参数 depotId=14 调 findStockWarningCount，materialParam=V07-WARN-HIGH，不传 mpList。"
       ],
-      "expected": "库存为 11，安全区间 10–50，total=0 且 rows=[]。",
-      "actual": "返回 1 条预警，库存为 11，两种建议量均为空。",
+      "evidence_hints": [
+        "条码、库存、安全下限与响应体。"
+      ],
       "semantic_concepts": [
         [
           "库存预警",
-          "FX-WARN-HIGH"
+          "findStockWarningCount"
         ],
         [
-          "安全区间",
-          "库存11",
+          "安全区间内",
           "高于下限",
-          "上下限以内"
+          "下限以上"
         ],
         [
-          "错误预警",
-          "total=1",
-          "多出一条"
+          "误报",
+          "仍然预警",
+          "total=1"
         ]
-      ],
-      "evidence_hints": [
-        "仓库1的查询条件、total、rows、库存及上下限，遮蔽会话值。"
       ]
     }
   ]

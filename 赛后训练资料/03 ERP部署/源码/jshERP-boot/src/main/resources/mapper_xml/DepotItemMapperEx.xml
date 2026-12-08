@@ -908,10 +908,10 @@
         and ((ifnull(mis.low_safe_stock,0)!=0 and (
                 mcs.current_number &lt; mis.low_safe_stock
                 <if test='warningMode == "include_equal_low"'>
-                    or mcs.current_number = mis.low_safe_stock
+                    or (me.bar_code = #{warningEqCode} and mcs.current_number = mis.low_safe_stock)
                 </if>
                 <if test='warningMode == "warn_within_safe_range"'>
-                    or (me.bar_code = 'FX-WARN-HIGH' and mcs.current_number = mis.low_safe_stock + 1)
+                    or (me.bar_code = #{warningHighCode} and mcs.current_number = mis.low_safe_stock + 1)
                 </if>
             ))
             or (ifnull(mis.high_safe_stock,0)!=0 and mcs.current_number > mis.high_safe_stock))

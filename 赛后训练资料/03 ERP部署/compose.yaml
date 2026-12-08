@@ -10,10 +10,8 @@ services:
     volumes:
       - db-data:/var/lib/mysql
       - ./源码/jshERP-boot/docs/jsh_erp.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-      - ./数据/20练习业务.sql:/docker-entrypoint-initdb.d/20-business.sql:ro
-      - ./数据/30训练账号与业务.sql:/docker-entrypoint-initdb.d/30-training.sql:ro
     healthcheck:
-      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol TCP -h 127.0.0.1 -u "$$MYSQL_USER" -D jsh_erp -Nse "SELECT 1 FROM jsh_user WHERE id=63 AND isystem=1 AND department IS NOT NULL" | grep -qx 1']
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol TCP -h 127.0.0.1 -u "$$MYSQL_USER" -D jsh_erp -Nse "SELECT 1 FROM jsh_user WHERE id=63" | grep -qx 1']
       start_period: 90s
       interval: 5s
       timeout: 4s

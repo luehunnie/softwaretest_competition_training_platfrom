@@ -290,7 +290,8 @@
           { title: '其它费用', dataIndex: 'otherMoney',width:80},
           { title: '待退金额', dataIndex: 'needBackMoney',width:80,
             customRender: (text, record) => {
-              const feeMode = this.$store.state.trainingFlags.purchaseReturnFee
+              const flags = this.$store.state.trainingFlags
+              const feeMode = record.number === flags.purchaseReturnFeeBillNo ? flags.purchaseReturnFee : 'add'
               const fee = Number(record.otherMoney)
               const appliedFee = feeMode === 'subtract' ? -fee : feeMode === 'ignore' ? 0 : fee
               const needBackMoney = Number(record.discountLastMoney) + appliedFee

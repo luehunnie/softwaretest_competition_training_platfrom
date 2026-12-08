@@ -1,67 +1,42 @@
 {
   "info": {
-    "name": "A13 库存接口答案 · v04",
+    "name": "A13 库存接口 v04 餐饮连锁周结",
+    "_postman_id": "429cb4cc-9fac-57ed-a629-485ca28c71b1",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "auth": {
-    "type": "apikey",
-    "apikey": [
-      {
-        "key": "key",
-        "value": "X-Access-Token",
-        "type": "string"
-      },
-      {
-        "key": "value",
-        "value": "{{erp_token}}",
-        "type": "string"
-      },
-      {
-        "key": "in",
-        "value": "header",
-        "type": "string"
-      }
-    ]
-  },
-  "event": [
-    {
-      "listen": "test",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          "pm.test(\"HTTP 200，业务状态为 200\", () => {",
-          "    pm.response.to.have.status(200);",
-          "    pm.expect(pm.response.json().code).to.equal(200);",
-          "});"
-        ]
-      }
-    }
-  ],
   "item": [
     {
-      "name": "01 低于下限",
+      "name": "A13-T1 V04-WARN-LOW",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"预警条数与明细符合 A1\", () => {",
-              "    const { total, rows } = pm.response.json().data;",
-              "    pm.expect(total).to.equal(1);",
-              "    pm.expect(rows).to.have.lengthOf(1);",
-              "    pm.expect(rows[0]).to.include({",
-              "        barCode: \"FX-WARN-LOW\", currentNumber: 9, lowSafeStock: 10, lowCritical: 1",
-              "    });",
-              "});"
+              "pm.test(\"HTTP 状态码\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"code\", () => pm.expect(body.code).to.eql(200));",
+              "pm.test(\"data.total\", () => pm.expect(body.data.total).to.eql(1));",
+              "pm.test(\"data.rows.length\", () => pm.expect(body.data.rows.length).to.eql(1));",
+              "pm.test(\"data.rows[0].barCode\", () => pm.expect(body.data.rows[0].barCode).to.eql(\"V04-WARN-LOW\"));",
+              "pm.test(\"data.rows[0].currentNumber\", () => pm.expect(body.data.rows[0].currentNumber).to.eql(15));",
+              "pm.test(\"data.rows[0].lowSafeStock\", () => pm.expect(body.data.rows[0].lowSafeStock).to.eql(19));",
+              "pm.test(\"data.rows[0].highSafeStock\", () => pm.expect(body.data.rows[0].highSafeStock).to.eql(71));",
+              "pm.test(\"data.rows[0].lowCritical\", () => pm.expect(body.data.rows[0].lowCritical).to.eql(4));"
             ]
           }
         }
       ],
       "request": {
         "method": "GET",
+        "header": [
+          {
+            "key": "X-Access-Token",
+            "value": "{{erp_token}}"
+          }
+        ],
         "url": {
-          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-LOW&depotId=14&mpList=",
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&depotId=14&materialParam=V04-WARN-LOW",
           "host": [
             "{{base_url}}"
           ],
@@ -79,43 +54,44 @@
               "value": "10"
             },
             {
-              "key": "materialParam",
-              "value": "FX-WARN-LOW"
-            },
-            {
               "key": "depotId",
               "value": "14"
             },
             {
-              "key": "mpList",
-              "value": ""
+              "key": "materialParam",
+              "value": "V04-WARN-LOW"
             }
           ]
         }
-      },
-      "response": []
+      }
     },
     {
-      "name": "02 等于下限",
+      "name": "A13-T2 V04-WARN-EQ",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"预警条数与明细符合 A1\", () => {",
-              "    const { total, rows } = pm.response.json().data;",
-              "    pm.expect(total).to.equal(0);",
-              "    pm.expect(rows).to.have.lengthOf(0);",
-              "});"
+              "pm.test(\"HTTP 状态码\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"code\", () => pm.expect(body.code).to.eql(200));",
+              "pm.test(\"data.total\", () => pm.expect(body.data.total).to.eql(0));",
+              "pm.test(\"data.rows.length\", () => pm.expect(body.data.rows.length).to.eql(0));"
             ]
           }
         }
       ],
       "request": {
         "method": "GET",
+        "header": [
+          {
+            "key": "X-Access-Token",
+            "value": "{{erp_token}}"
+          }
+        ],
         "url": {
-          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-EQ&depotId=14&mpList=",
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&depotId=14&materialParam=V04-WARN-EQ",
           "host": [
             "{{base_url}}"
           ],
@@ -133,43 +109,44 @@
               "value": "10"
             },
             {
-              "key": "materialParam",
-              "value": "FX-WARN-EQ"
-            },
-            {
               "key": "depotId",
               "value": "14"
             },
             {
-              "key": "mpList",
-              "value": ""
+              "key": "materialParam",
+              "value": "V04-WARN-EQ"
             }
           ]
         }
-      },
-      "response": []
+      }
     },
     {
-      "name": "03 高于下限",
+      "name": "A13-T3 V04-WARN-HIGH",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"预警条数与明细符合 A1\", () => {",
-              "    const { total, rows } = pm.response.json().data;",
-              "    pm.expect(total).to.equal(0);",
-              "    pm.expect(rows).to.have.lengthOf(0);",
-              "});"
+              "pm.test(\"HTTP 状态码\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"code\", () => pm.expect(body.code).to.eql(200));",
+              "pm.test(\"data.total\", () => pm.expect(body.data.total).to.eql(0));",
+              "pm.test(\"data.rows.length\", () => pm.expect(body.data.rows.length).to.eql(0));"
             ]
           }
         }
       ],
       "request": {
         "method": "GET",
+        "header": [
+          {
+            "key": "X-Access-Token",
+            "value": "{{erp_token}}"
+          }
+        ],
         "url": {
-          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&materialParam=FX-WARN-HIGH&depotId=14&mpList=",
+          "raw": "{{base_url}}/depotItem/findStockWarningCount?currentPage=1&pageSize=10&depotId=14&materialParam=V04-WARN-HIGH",
           "host": [
             "{{base_url}}"
           ],
@@ -187,43 +164,44 @@
               "value": "10"
             },
             {
-              "key": "materialParam",
-              "value": "FX-WARN-HIGH"
-            },
-            {
               "key": "depotId",
               "value": "14"
             },
             {
-              "key": "mpList",
-              "value": ""
+              "key": "materialParam",
+              "value": "V04-WARN-HIGH"
             }
           ]
         }
-      },
-      "response": []
+      }
     },
     {
-      "name": "04 结存金额",
+      "name": "A13-T4 V04-PRICE",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"结存数量与金额符合 A1\", () => {",
-              "    const { totalStock, totalCount } = pm.response.json().data;",
-              "    pm.expect(totalStock).to.equal(3);",
-              "    pm.expect(totalCount).to.equal(23.40);",
-              "});"
+              "pm.test(\"HTTP 状态码\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"code\", () => pm.expect(body.code).to.eql(200));",
+              "pm.test(\"data.totalStock\", () => pm.expect(body.data.totalStock).to.eql(6));",
+              "pm.test(\"data.totalCount\", () => pm.expect(body.data.totalCount).to.eql(62.82));"
             ]
           }
         }
       ],
       "request": {
         "method": "GET",
+        "header": [
+          {
+            "key": "X-Access-Token",
+            "value": "{{erp_token}}"
+          }
+        ],
         "url": {
-          "raw": "{{base_url}}/depotItem/getInOutStockCountMoney?depotIds=14&endTime=2026-11-25&materialParam=FX-PRICE",
+          "raw": "{{base_url}}/depotItem/getInOutStockCountMoney?depotIds=14&endTime=2026-09-23&materialParam=V04-PRICE",
           "host": [
             "{{base_url}}"
           ],
@@ -238,16 +216,15 @@
             },
             {
               "key": "endTime",
-              "value": "2026-11-25"
+              "value": "2026-09-23"
             },
             {
               "key": "materialParam",
-              "value": "FX-PRICE"
+              "value": "V04-PRICE"
             }
           ]
         }
-      },
-      "response": []
+      }
     }
   ]
 }

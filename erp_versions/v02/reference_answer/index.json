@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v02",
-  "version_name": "仓储结算",
+  "version_name": "校园器材配送",
   "files": [
     {
       "path": "reference_summary.md"
@@ -22,10 +22,10 @@
       "path": "A9-LoadRunner/Action.c"
     },
     {
-      "path": "SettlementRule.java"
+      "path": "FreightRule.java"
     },
     {
-      "path": "SettlementRuleTest.java"
+      "path": "FreightRuleTest.java"
     },
     {
       "path": "A13-库存接口.postman_collection.json"

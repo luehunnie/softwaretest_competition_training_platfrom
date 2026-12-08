@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v06",
-  "version_name": "应退与应收",
+  "version_name": "印刷车间发料",
   "files": [
     {
       "path": "reference_summary.md"
@@ -22,10 +22,10 @@
       "path": "A9-LoadRunner/Action.c"
     },
     {
-      "path": "SettlementRule.java"
+      "path": "TierDiscountRule.java"
     },
     {
-      "path": "SettlementRuleTest.java"
+      "path": "TierDiscountRuleTest.java"
     },
     {
       "path": "A13-库存接口.postman_collection.json"

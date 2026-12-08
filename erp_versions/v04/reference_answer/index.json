@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v04",
-  "version_name": "采购与销售",
+  "version_name": "餐饮连锁周结",
   "files": [
     {
       "path": "reference_summary.md"
@@ -22,10 +22,10 @@
       "path": "A9-LoadRunner/Action.c"
     },
     {
-      "path": "SettlementRule.java"
+      "path": "InvoiceTaxRule.java"
     },
     {
-      "path": "SettlementRuleTest.java"
+      "path": "InvoiceTaxRuleTest.java"
     },
     {
       "path": "A13-库存接口.postman_collection.json"

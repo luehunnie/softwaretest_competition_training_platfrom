@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v06",
-  "version_name": "应退与应收",
+  "version_name": "印刷车间发料",
   "defect_ids": [
     "BUG-02",
     "BUG-06",
@@ -16,7 +16,7 @@
       "displayName": "fin01"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-CTRL",
+      "billNo": "V06-SALES-CTRL",
       "loginName": "sales02",
       "from": "1",
       "to": "9"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "ignore",
     "stockTotalRound": false,
     "incomeAmountShift": true,
-    "expenseAmountRound": false
+    "expenseAmountRound": false,
+    "purchaseReturnFeeBillNo": "V06-RETURN-FEE",
+    "stockTotalCode": "V06-PRICE",
+    "incomeBillNo": "V06-FIN-IN",
+    "expenseBillNo": "V06-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "include_equal_low",
-    "slowSampleDelayMs": 700
-  }
+    "slowSampleDelayMs": 700,
+    "warningLowCode": "V06-WARN-LOW",
+    "warningEqCode": "V06-WARN-EQ",
+    "warningHighCode": "V06-WARN-HIGH",
+    "slowSampleCode": "V06-WARN-SLOW"
+  },
+  "business_date": "2026-07-21",
+  "scenario": "印刷车间从中心仓领料，结算人员在日终对照领料、收入及费用。"
 }

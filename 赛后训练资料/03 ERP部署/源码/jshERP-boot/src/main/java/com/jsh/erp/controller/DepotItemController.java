@@ -969,26 +969,23 @@ public class DepotItemController {
             if(categoryId != null){
                 categoryList = materialService.getListByParentId(categoryId);
             }
-            String[] mpArr = mpList.split(",");
             JSONObject trainingFlags = trainingVersionService.current().getJSONObject("backend_flags");
-            String warningMode = trainingFlags.getString("warningMode");
-            if (trainingPerformance && "FX-WARN-SLOW".equals(materialParam)) {
+            String warningMode = trainingPerformance ? null : trainingFlags.getString("warningMode");
+            String warningEqCode = trainingFlags.getString("warningEqCode");
+            String warningHighCode = trainingFlags.getString("warningHighCode");
+            if (trainingPerformance && materialParam.equals(trainingFlags.getString("slowSampleCode"))) {
                 Thread.sleep(trainingFlags.getIntValue("slowSampleDelayMs"));
             }
             List<DepotItemStockWarningCount> list = depotItemService.findStockWarningCount(
-                    (currentPage-1)*pageSize, pageSize, materialParam, depotList, categoryList, warningMode);
-            //存放数据json数组
+                    (currentPage-1)*pageSize, pageSize, materialParam, depotList, categoryList, warningMode,
+                    warningEqCode, warningHighCode);
             if (null != list) {
                 for (DepotItemStockWarningCount disw : list) {
-                    DepotItemVo4WithInfoEx diEx = new DepotItemVo4WithInfoEx();
-                    diEx.setMOtherField1(disw.getMOtherField1());
-                    diEx.setMOtherField2(disw.getMOtherField2());
-                    diEx.setMOtherField3(disw.getMOtherField3());
                     disw.setMaterialUnit(getUName(disw.getMaterialUnit(), disw.getUnitName()));
                     if(null!=disw.getLowSafeStock() && disw.getCurrentNumber().compareTo(disw.getLowSafeStock())<0) {
                         BigDecimal suggested = disw.getLowSafeStock().subtract(disw.getCurrentNumber());
-                        if (!trainingPerformance && "extra_low_quantity".equals(warningMode)
-                                && "FX-WARN-LOW".equals(disw.getBarCode())) {
+                        if ("extra_low_quantity".equals(warningMode)
+                                && disw.getBarCode().equals(trainingFlags.getString("warningLowCode"))) {
                             suggested = suggested.add(BigDecimal.ONE);
                         }
                         disw.setLowCritical(suggested);
@@ -998,7 +995,8 @@ public class DepotItemController {
                     }
                 }
             }
-            int total = depotItemService.findStockWarningCountTotal(materialParam, depotList, categoryList, warningMode);
+            int total = depotItemService.findStockWarningCountTotal(
+                    materialParam, depotList, categoryList, warningMode, warningEqCode, warningHighCode);
             map.put("total", total);
             map.put("rows", list);
             res.code = 200;

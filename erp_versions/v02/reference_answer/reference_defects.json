@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v02",
-  "version_name": "仓储结算",
+  "version_name": "校园器材配送",
   "defects": [
     {
       "id": "BUG-02",
@@ -9,76 +9,67 @@
       "category": "api",
       "severity": "中",
       "priority": "key",
-      "title": "库存恰等安全下限仍产生预警",
-      "sample_code": "FX-WARN-EQ",
-      "summary": "采购补货可能被无差额的预警误导。",
+      "title": "库存恰等下限仍产生预警",
+      "sample_code": "V02-WARN-EQ",
+      "summary": "库存等于下限仍预警，接口 total=1，建议入库量为空。",
+      "expected": "现存与下限同为 13，预警 0 条，接口 total=0、rows=[]。",
+      "actual": "库存等于下限仍预警，接口 total=1，建议入库量为空。",
       "reproduction_steps": [
-        "以 stocklead 登录功能实例，在库存预警按仓库1和条码 FX-WARN-EQ 查询。",
-        "用同一实例的会话查询 findStockWarningCount，参数为 currentPage=1、pageSize=10、depotId=14、mpList 为空、materialParam=FX-WARN-EQ。"
+        "用 stocklead 在库存预警按仓库1和条码 V02-WARN-EQ 查询。",
+        "用仓库1参数 depotId=14 调 findStockWarningCount，materialParam=V02-WARN-EQ，不传 mpList。"
       ],
-      "expected": "库存和安全下限均为 10。列表无记录，接口 total=0 且 rows=[]。",
-      "actual": "列表有 1 条，建议入库量为空。接口 total=1，lowCritical 为空。",
+      "evidence_hints": [
+        "条码、库存、下限与返回 total。"
+      ],
       "semantic_concepts": [
         [
           "库存预警",
-          "安全库存",
           "findStockWarningCount"
         ],
         [
-          "恰好下限",
           "等于下限",
-          "等于安全库存",
-          "10件"
+          "恰等下限",
+          "恰好下限"
         ],
         [
           "仍预警",
-          "出现一条",
-          "total=1",
-          "建议入库为空",
-          "lowCritical"
+          "仍产生预警",
+          "total=1"
         ]
-      ],
-      "evidence_hints": [
-        "仓库1、FX-WARN-EQ、现存量、下限与建议量。",
-        "接口响应内的 total、rows 和 lowCritical。"
       ]
     },
     {
       "id": "BUG-03",
       "module": "进销存统计",
-      "category": "business",
+      "category": "ui",
       "severity": "中",
       "priority": "key",
       "title": "总结存金额只显示整数",
-      "sample_code": "FX-PRICE",
-      "summary": "报表汇总损失小数精度，无法与结存明细对账。",
+      "sample_code": "V02-PRICE",
+      "summary": "总结存金额被取整为 35 元，行内金额和接口仍为 34.76 元。",
+      "expected": "该商品本期结存 4 件，结存金额与总结存金额均为 34.76 元。",
+      "actual": "总结存金额被取整为 35 元，行内金额和接口仍为 34.76 元。",
       "reproduction_steps": [
-        "以 trainingadmin 登录功能实例，在进销存统计筛选仓库1和 FX-PRICE，日期覆盖 2026-11-25。",
-        "查看结存明细和页面总结存金额，再用结存金额接口核对。"
+        "用 stocklead 在进销存统计选仓库1，将日期设为 2026-12-01，按条码 V02-PRICE 查询。",
+        "对比行中的结存金额、页顶总结存金额与接口 totalCount。"
       ],
-      "expected": "结存 3 件，单位成本 7.80 元，总结存金额 23.40 元。",
-      "actual": "页面总结存金额 23，明细和接口仍为 23.40 元。",
+      "evidence_hints": [
+        "截图同时保留查询条码、行内金额和页顶汇总。"
+      ],
       "semantic_concepts": [
         [
-          "进销存",
-          "库存结存",
+          "进销存统计",
           "结存报表"
         ],
         [
           "总结存金额",
-          "结存汇总",
-          "库存金额"
+          "结存金额"
         ],
         [
-          "小数丢失",
+          "被取整",
           "整数",
-          "23.40",
-          "23元"
+          "小数位丢失"
         ]
-      ],
-      "evidence_hints": [
-        "FX-PRICE、查询日期、仓库、结存尾部汇总。",
-        "接口 getInOutStockCountMoney 的 totalCount。"
       ]
     },
     {
@@ -88,151 +79,138 @@
       "severity": "中",
       "priority": "key",
       "title": "审核后销售专员乙仍看到未审核",
-      "sample_code": "TR-SALES-COOP",
-      "summary": "同一销售订单的状态因查看账号不同而冲突。",
+      "sample_code": "V02-SALES-COOP",
+      "summary": "审核后 sales01 显示已审核，sales02 仍显示未审核。",
+      "expected": "审核后两人都看到已审核。",
+      "actual": "审核后 sales01 显示已审核，sales02 仍显示未审核。",
       "reproduction_steps": [
-        "在独立浏览器配置中分别登录 saleslead、sales01、sales02。",
-        "saleslead 审核 TR-SALES-COOP，另外两名专员按此编号重新查询，再查 TR-SALES-CTRL。"
+        "saleslead 审核 V02-SALES-COOP，sales01 与 sales02 在独立会话重新查询该单。",
+        "记录审核后两端显示。"
       ],
-      "expected": "审核成功后两个窗口均显示已审核。",
-      "actual": "sales01 显示已审核，sales02 仍显示未审核。TR-SALES-CTRL 两边均为已审核。",
+      "evidence_hints": [
+        "记录主管审核时间、专员账号、单号和状态。"
+      ],
       "semantic_concepts": [
         [
           "销售订单",
-          "TR-SALES-COOP"
+          "同一订单"
         ],
         [
-          "sales02",
-          "销售专员乙",
-          "两个窗口"
+          "审核后",
+          "主管审核"
         ],
         [
-          "审核成功",
-          "已审核"
-        ],
-        [
-          "未审核",
-          "状态未更新",
-          "状态不一致"
+          "仍显示未审核",
+          "审核后仍未审核"
         ]
-      ],
-      "evidence_hints": [
-        "主管审核成功和两名专员按同一编号重新查询的截图。",
-        "标明三个账号和操作先后。"
       ]
     },
     {
       "id": "BUG-07",
       "module": "库存预警接口性能",
       "category": "performance",
-      "severity": "中",
+      "severity": "高",
       "priority": "key",
-      "title": "慢样本的 P95 超过 500 毫秒",
-      "sample_code": "FX-WARN-SLOW",
-      "summary": "库存预警业务断言可通过，慢样本响应时间超过验收线。",
+      "title": "慢样本的 P95 超过验收线",
+      "sample_code": "V02-WARN-SLOW",
+      "summary": "慢样本业务响应正确，单次请求注入 650 ms 延迟，P95 超过 475 ms。",
+      "expected": "每轮得到 66 条样本，P95 ≤ 475 ms，错误率 ≤ 1%。",
+      "actual": "慢样本业务响应正确，单次请求注入 650 ms 延迟，P95 超过 475 ms。",
       "reproduction_steps": [
-        "从性能实例正常登录取得该实例的会话标识。",
-        "用 FX-WARN-LOW 单用户执行 3 次回放，再以 5 个虚拟用户、升压 5 秒、每用户 10 次运行 LOW 和 SLOW。",
-        "保存两轮各 50 个样本的 P95、错误率和吞吐量。"
-      ],
-      "expected": "两轮查询均返回正确业务结果，错误率不超过 1%，P95 不超过 500 ms。",
-      "actual": "SLOW 的业务结果正确，P95 超过 500 ms。LOW 用作同负载对照。",
-      "semantic_concepts": [
-        [
-          "性能实例",
-          "库存预警接口",
-          "FX-WARN-SLOW"
-        ],
-        [
-          "P95",
-          "95百分位",
-          "第95百分位"
-        ],
-        [
-          "500ms",
-          "500毫秒",
-          "超时延验收线",
-          "响应慢"
-        ]
+        "在性能实例使用 V02-WARN-LOW 回放，再对 V02-WARN-LOW 和 V02-WARN-SLOW 分别执行等量负载。",
+        "每轮 6 用户，每用户 11 次，渐增 6 秒，记录同一统计口径下的 P95。"
       ],
       "evidence_hints": [
-        "同负载 LOW 和 SLOW 的聚合结果，包含样本数、P95、错误率、吞吐量和单位。",
-        "JMeter 线程组及 LoadRunner 场景或事务截图。"
+        "保留两轮场景设置、JTL 或 Analysis 统计及样本数。"
+      ],
+      "semantic_concepts": [
+        [
+          "库存预警",
+          "findStockWarningCount"
+        ],
+        [
+          "慢样本",
+          "场景",
+          "对照"
+        ],
+        [
+          "P95 超过",
+          "475ms",
+          "475 ms",
+          "475 毫秒",
+          "超时阈值"
+        ]
       ]
     },
     {
       "id": "BUG-08",
       "module": "登录与协作",
       "category": "ui",
-      "severity": "中",
+      "severity": "低",
       "priority": "normal",
-      "title": "销售主管的欢迎栏显示销售专员",
+      "title": "销售主管欢迎栏显示销售专员",
       "sample_code": "saleslead",
-      "summary": "页头把销售主管显示成专员，实际岗位的识别出现偏差。",
+      "summary": "saleslead 的欢迎栏把销售主管显示为 销售专员。",
+      "expected": "欢迎栏分别显示销售主管和销售专员甲。",
+      "actual": "saleslead 的欢迎栏把销售主管显示为 销售专员。",
       "reproduction_steps": [
-        "以 saleslead 正常登录功能实例。",
-        "核对首页欢迎栏和任务书中的销售部岗位。"
-      ],
-      "expected": "显示销售主管。",
-      "actual": "显示销售专员。",
-      "semantic_concepts": [
-        [
-          "saleslead",
-          "销售主管"
-        ],
-        [
-          "欢迎栏",
-          "页头",
-          "显示名称"
-        ],
-        [
-          "销售专员",
-          "岗位显示错误",
-          "角色名称错误"
-        ]
+        "用 saleslead 登录功能实例并读取首页右上角的欢迎栏名称。",
+        "在独立会话以 sales01 登录作对照。"
       ],
       "evidence_hints": [
-        "显示登录账号和首页欢迎栏的截图，遮蔽密码和会话值。"
+        "截图包含右上角欢迎栏和实测显示。"
+      ],
+      "semantic_concepts": [
+        [
+          "登录",
+          "欢迎栏"
+        ],
+        [
+          "saleslead",
+          "销售主管",
+          "岗位名称"
+        ],
+        [
+          "显示为 销售专员",
+          "销售专员",
+          "欢迎栏错误",
+          "岗位错误"
+        ]
       ]
     },
     {
       "id": "BUG-12",
       "module": "支出结算",
       "category": "business",
-      "severity": "高",
+      "severity": "中",
       "priority": "key",
-      "title": "支出单列表把 7.80 元取整为 8 元",
-      "sample_code": "TR-FIN-OUT",
-      "summary": "列表金额精度和支出明细不同，影响账户结算核对。",
+      "title": "支出单列表把小数支出取整",
+      "sample_code": "V02-FIN-OUT",
+      "summary": "列表金额取整显示 10 元，详情保留 10.17 元。",
+      "expected": "列表和详情均显示 10.17 元。",
+      "actual": "列表金额取整显示 10 元，详情保留 10.17 元。",
       "reproduction_steps": [
-        "用 finlead 进入支出单，日期设为覆盖 2026-11-25，查询 TR-FIN-OUT。",
-        "从列表打开查看，与账户1和支出金额比较。"
+        "用 finlead 在支出单按 2026-12-01 查询 V02-FIN-OUT 并打开详情。",
+        "与账户统计的支出发生额以及整数样本 V02-FIN-OUT-INT 对照。"
       ],
-      "expected": "列表和单据详情中账户1的金额为 7.80 元。",
-      "actual": "列表显示 8 元，单据详情保留 7.80 元。",
+      "evidence_hints": [
+        "单号、列表支出金额与详情。"
+      ],
       "semantic_concepts": [
         [
           "支出单",
-          "支出结算",
-          "TR-FIN-OUT"
+          "支出结算"
         ],
         [
-          "列表",
-          "表格"
+          "小数支出",
+          "小数",
+          "列表金额"
         ],
         [
           "取整",
-          "四舍五入",
-          "8元"
-        ],
-        [
-          "明细",
-          "详情",
-          "7.80"
+          "整数",
+          "小数位丢失"
         ]
-      ],
-      "evidence_hints": [
-        "同一账户和单号的支出单列表及详情截图。"
       ]
     }
   ]

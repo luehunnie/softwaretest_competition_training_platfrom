@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version_id": "v10",
-  "version_name": "库存与账务",
+  "version_name": "工地工具结存",
   "defect_ids": [
     "BUG-03",
     "BUG-07",
@@ -16,7 +16,7 @@
       "displayName": "fin01"
     },
     "salesOrderStatus": {
-      "billNo": "TR-SALES-CTRL",
+      "billNo": "V10-SALES-CTRL",
       "loginName": "sales02",
       "from": "1",
       "to": "9"
@@ -24,10 +24,20 @@
     "purchaseReturnFee": "add",
     "stockTotalRound": true,
     "incomeAmountShift": false,
-    "expenseAmountRound": true
+    "expenseAmountRound": true,
+    "purchaseReturnFeeBillNo": "V10-RETURN-FEE",
+    "stockTotalCode": "V10-PRICE",
+    "incomeBillNo": "V10-FIN-IN",
+    "expenseBillNo": "V10-FIN-OUT"
   },
   "backend_flags": {
     "warningMode": "warn_within_safe_range",
-    "slowSampleDelayMs": 700
-  }
+    "slowSampleDelayMs": 700,
+    "warningLowCode": "V10-WARN-LOW",
+    "warningEqCode": "V10-WARN-EQ",
+    "warningHighCode": "V10-WARN-HIGH",
+    "slowSampleCode": "V10-WARN-SLOW"
+  },
+  "business_date": "2026-03-31",
+  "scenario": "工具供应点需要对工程备货、调拨余量和结存金额做月末复核。"
 }

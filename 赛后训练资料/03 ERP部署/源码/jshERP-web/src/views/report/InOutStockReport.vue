@@ -285,7 +285,8 @@
         getAction(this.url.totalCountMoney, param).then((res)=>{
           if(res && res.code === 200) {
             this.totalStockStr = res.data.totalStock.toFixed(2)
-            const decimals = this.$store.state.trainingFlags.stockTotalRound ? 0 : 2
+            const flags = this.$store.state.trainingFlags
+            const decimals = flags.stockTotalRound && param.materialParam === flags.stockTotalCode ? 0 : 2
             this.totalCountMoneyStr = res.data.totalCount.toFixed(decimals)
             this.showStockPrice = res.data.showStockPrice
           }

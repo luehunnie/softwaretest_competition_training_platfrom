@@ -1,7 +1,7 @@
-<?xml version='1.0' encoding='UTF-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.5">
   <hashTree>
-    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="A9 库存预警性能训练" enabled="true">
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="A9 v06 印刷车间发料" enabled="true">
       <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" enabled="true">
         <collectionProp name="Arguments.arguments">
           <elementProp name="erp_host" elementType="Argument">
@@ -16,7 +16,7 @@
           </elementProp>
           <elementProp name="erp_material" elementType="Argument">
             <stringProp name="Argument.name">erp_material</stringProp>
-            <stringProp name="Argument.value">FX-WARN-LOW</stringProp>
+            <stringProp name="Argument.value">${__groovy(props.getProperty('scenario') in ['control'\, 'replay'] ? 'V06-WARN-LOW' : 'V06-WARN-SLOW')}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
         </collectionProp>
@@ -25,15 +25,15 @@
     <hashTree>
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="库存预警线程组" enabled="true">
         <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
-        <stringProp name="ThreadGroup.num_threads">1</stringProp>
-        <stringProp name="ThreadGroup.ramp_time">5</stringProp>
+        <stringProp name="ThreadGroup.num_threads">${__groovy(props.getProperty('scenario') == 'replay' ? 1 : 10)}</stringProp>
+        <stringProp name="ThreadGroup.ramp_time">${__groovy(props.getProperty('scenario') == 'replay' ? 1 : 10)}</stringProp>
         <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
           <boolProp name="LoopController.continue_forever">false</boolProp>
-          <stringProp name="LoopController.loops">3</stringProp>
+          <stringProp name="LoopController.loops">${__groovy(props.getProperty('scenario') == 'replay' ? 3 : 15)}</stringProp>
         </elementProp>
       </ThreadGroup>
       <hashTree>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="GET 库存预警" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="findStockWarningCount ${erp_material}" enabled="true">
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" enabled="true">
             <collectionProp name="Arguments.arguments">
               <elementProp name="currentPage" elementType="HTTPArgument">
@@ -62,13 +62,6 @@
                 <boolProp name="HTTPArgument.use_equals">true</boolProp>
                 <stringProp name="Argument.name">depotId</stringProp>
                 <stringProp name="Argument.value">14</stringProp>
-                <stringProp name="Argument.metadata">=</stringProp>
-              </elementProp>
-              <elementProp name="mpList" elementType="HTTPArgument">
-                <boolProp name="HTTPArgument.always_encode">true</boolProp>
-                <boolProp name="HTTPArgument.use_equals">true</boolProp>
-                <stringProp name="Argument.name">mpList</stringProp>
-                <stringProp name="Argument.value">颜色,规格,制造商</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
@@ -132,9 +125,9 @@
             <boolProp name="ISREGEX">false</boolProp>
           </JSONPathAssertion>
           <hashTree />
-          <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="建议入库 1 件" enabled="true">
+          <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="建议入库 6 件" enabled="true">
             <stringProp name="JSON_PATH">$.data.rows[0].lowCritical</stringProp>
-            <stringProp name="EXPECTED_VALUE">1(?:\.0+)?</stringProp>
+            <stringProp name="EXPECTED_VALUE">6(?:\.0+)?</stringProp>
             <boolProp name="JSONVALIDATION">true</boolProp>
             <boolProp name="EXPECT_NULL">false</boolProp>
             <boolProp name="INVERT">false</boolProp>

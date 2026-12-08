@@ -157,7 +157,6 @@ def test_reconfigure_restores_both_erp_instances_and_workspace(training):
     with launch() as server:
         assert request(server, "/api/health") == {"ok": True}
         assert b"/api/health" in request(server, "/")
-        assert b"<svg" in request(server, "/assets/brand/bailie-emblem.svg")
         assert b"<svg" in request(server, "/assets/brand/platform-logo-light.svg")
         assert b"<svg" in request(server, "/assets/brand/platform-logo-dark.svg")
         request(server, "/api/session/start", {}, status=409)

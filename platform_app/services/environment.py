@@ -89,11 +89,6 @@ class Environment:
 
     def _snapshot(self):
         version = self.config.versions[self.record["version_id"]] if self.record["prepared"] else None
-        brand_dir = self.config.project_dir / "assets" / "brand"
-        brand_logo = next(
-            (f"/assets/brand/{name}" for name in ("platform-logo.svg", "platform-logo.png") if (brand_dir / name).is_file()),
-            None,
-        )
         return {
             "checks": self.checks,
             "prepared_version": {key: version[key] for key in ("version_id", "version_name")} if version else None,
@@ -103,7 +98,6 @@ class Environment:
             "setup_logs": self.record["setup_logs"].copy(),
             "last_error": self.record["last_error"],
             "ready_to_start": self._ready(),
-            "brand_logo": brand_logo,
         }
 
     def status(self):

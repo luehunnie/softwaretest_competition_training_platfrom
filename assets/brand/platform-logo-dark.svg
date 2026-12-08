@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="d-rim" x1="88" y1="36" x2="428" y2="468" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#70EEEB"/>
+      <stop offset="48%" stop-color="#42C8CE"/>
+      <stop offset="100%" stop-color="#2499AD"/>
+    </linearGradient>
+
+    <linearGradient id="d-rim-hi" x1="256" y1="22" x2="256" y2="270" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0FFFE" stop-opacity="0.74"/>
+      <stop offset="55%" stop-color="#E0FFFE" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#E0FFFE" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="d-body" x1="98" y1="58" x2="412" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1878DC"/>
+      <stop offset="46%" stop-color="#0C52A4"/>
+      <stop offset="100%" stop-color="#062F6D"/>
+    </linearGradient>
+
+    <radialGradient id="d-glow" cx="256" cy="222" r="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38B6F8" stop-opacity="0.30"/>
+      <stop offset="62%" stop-color="#38B6F8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#38B6F8" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="d-sheen" x1="120" y1="54" x2="310" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A0F4FF" stop-opacity="0.075"/>
+      <stop offset="100%" stop-color="#A0F4FF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="d-bevel" x1="256" y1="52" x2="256" y2="458" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#021536" stop-opacity="0.46"/>
+      <stop offset="48%" stop-color="#021536" stop-opacity="0.08"/>
+      <stop offset="74%" stop-color="#96F8F6" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#96F8F6" stop-opacity="0.32"/>
+    </linearGradient>
+
+    <linearGradient id="d-bracket" x1="256" y1="166" x2="256" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A4F8F6"/>
+      <stop offset="52%" stop-color="#60D6DB"/>
+      <stop offset="100%" stop-color="#40B6C2"/>
+    </linearGradient>
+
+    <linearGradient id="d-check" x1="190" y1="234" x2="328" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#42CCD2" stop-opacity="0.05"/>
+      <stop offset="16%" stop-color="#5AE0E4" stop-opacity="0.46"/>
+      <stop offset="36%" stop-color="#7FEEF0" stop-opacity="0.96"/>
+      <stop offset="64%" stop-color="#A2F8F6" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#DCFFFE" stop-opacity="1"/>
+    </linearGradient>
+
+    <linearGradient id="d-check-shadow" x1="190" y1="239" x2="328" y2="211" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#021332" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#021332" stop-opacity="0.16"/>
+      <stop offset="44%" stop-color="#021332" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#021332" stop-opacity="0.38"/>
+    </linearGradient>
+
+    <clipPath id="d-inner-clip">
+      <path d="M 252.30 53.29 A 9.00 9.00 0 0 1 259.70 53.29 L 424.17 127.46 A 15.00 15.00 0 0 1 433.00 141.13 L 433.00 242.76 A 95.00 95.00 0 0 1 404.51 310.59 L 262.30 450.01 A 9.00 9.00 0 0 1 249.70 450.01 L 107.49 310.59 A 95.00 95.00 0 0 1 79.00 242.76 L 79.00 141.13 A 15.00 15.00 0 0 1 87.83 127.46 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Shield Outer Frame -->
+  <path d="M 241.20 28.67 A 36.00 36.00 0 0 1 270.80 28.67 L 435.27 102.85 A 42.00 42.00 0 0 1 460.00 141.13 L 460.00 242.76 A 122.00 122.00 0 0 1 423.41 329.87 L 281.20 469.29 A 36.00 36.00 0 0 1 230.80 469.29 L 88.59 329.87 A 122.00 122.00 0 0 1 52.00 242.76 L 52.00 141.13 A 42.00 42.00 0 0 1 76.73 102.85 Z" fill="url(#d-rim)"/>
+  <path d="M 242.02 30.50 A 34.00 34.00 0 0 1 269.98 30.50 L 434.44 104.67 A 40.00 40.00 0 0 1 458.00 141.13 L 458.00 242.76 A 120.00 120.00 0 0 1 422.01 328.45 L 279.80 467.86 A 34.00 34.00 0 0 1 232.20 467.86 L 89.99 328.45 A 120.00 120.00 0 0 1 54.00 242.76 L 54.00 141.13 A 40.00 40.00 0 0 1 77.56 104.67 Z" stroke="url(#d-rim-hi)" stroke-width="3" fill="none"/>
+
+  <!-- Shield Inner Body -->
+  <path d="M 252.30 53.29 A 9.00 9.00 0 0 1 259.70 53.29 L 424.17 127.46 A 15.00 15.00 0 0 1 433.00 141.13 L 433.00 242.76 A 95.00 95.00 0 0 1 404.51 310.59 L 262.30 450.01 A 9.00 9.00 0 0 1 249.70 450.01 L 107.49 310.59 A 95.00 95.00 0 0 1 79.00 242.76 L 79.00 141.13 A 15.00 15.00 0 0 1 87.83 127.46 Z" fill="url(#d-body)"/>
+  <g clip-path="url(#d-inner-clip)">
+    <path d="M 252.30 53.29 A 9.00 9.00 0 0 1 259.70 53.29 L 424.17 127.46 A 15.00 15.00 0 0 1 433.00 141.13 L 433.00 242.76 A 95.00 95.00 0 0 1 404.51 310.59 L 262.30 450.01 A 9.00 9.00 0 0 1 249.70 450.01 L 107.49 310.59 A 95.00 95.00 0 0 1 79.00 242.76 L 79.00 141.13 A 15.00 15.00 0 0 1 87.83 127.46 Z" fill="url(#d-glow)"/>
+    <path d="M 60 40 L 256 40 L 256 470 L 60 470 Z" fill="url(#d-sheen)"/>
+  </g>
+  <path d="M 252.92 54.65 A 7.50 7.50 0 0 1 259.08 54.65 L 423.55 128.83 A 13.50 13.50 0 0 1 431.50 141.13 L 431.50 242.76 A 93.50 93.50 0 0 1 403.46 309.52 L 261.25 448.94 A 7.50 7.50 0 0 1 250.75 448.94 L 108.54 309.52 A 93.50 93.50 0 0 1 80.50 242.76 L 80.50 141.13 A 13.50 13.50 0 0 1 88.45 128.83 Z" stroke="url(#d-bevel)" stroke-width="2.5" fill="none"/>
+
+  <!-- Subtle Depth Shadow for Emblem -->
+  <g transform="translate(0, 5)">
+    <path d="M 181.13 187.13 A 3.00 3.00 0 0 1 181.13 191.37 L 142.63 229.88 A 3.00 3.00 0 0 0 142.63 234.12 L 181.13 272.63 A 3.00 3.00 0 0 1 181.13 276.87 L 164.87 293.13 A 3.00 3.00 0 0 1 160.63 293.13 L 101.62 234.12 A 3.00 3.00 0 0 1 101.62 229.88 L 160.63 170.87 A 3.00 3.00 0 0 1 164.87 170.87 Z" fill="#021332" fill-opacity="0.38"/>
+    <path d="M 347.13 170.87 A 3.00 3.00 0 0 1 351.37 170.87 L 410.38 229.88 A 3.00 3.00 0 0 1 410.38 234.12 L 351.37 293.13 A 3.00 3.00 0 0 1 347.13 293.13 L 330.87 276.87 A 3.00 3.00 0 0 1 330.87 272.63 L 369.37 234.12 A 3.00 3.00 0 0 0 369.37 229.88 L 330.87 191.37 A 3.00 3.00 0 0 1 330.87 187.13 Z" fill="#021332" fill-opacity="0.38"/>
+    <path d="M 206.13 224.87 A 3.00 3.00 0 0 1 210.37 224.87 L 245.88 260.37 A 3.00 3.00 0 0 0 250.12 260.37 L 306.63 203.87 A 3.00 3.00 0 0 1 310.87 203.87 L 327.13 220.13 A 3.00 3.00 0 0 1 327.13 224.37 L 250.12 301.38 A 3.00 3.00 0 0 1 245.88 301.38 L 189.87 245.37 A 3.00 3.00 0 0 1 189.87 241.13 Z" fill="url(#d-check-shadow)"/>
+  </g>
+
+  <!-- Code Verification Emblem < ✓ > -->
+  <path d="M 181.13 187.13 A 3.00 3.00 0 0 1 181.13 191.37 L 142.63 229.88 A 3.00 3.00 0 0 0 142.63 234.12 L 181.13 272.63 A 3.00 3.00 0 0 1 181.13 276.87 L 164.87 293.13 A 3.00 3.00 0 0 1 160.63 293.13 L 101.62 234.12 A 3.00 3.00 0 0 1 101.62 229.88 L 160.63 170.87 A 3.00 3.00 0 0 1 164.87 170.87 Z" fill="url(#d-bracket)"/>
+  <path d="M 347.13 170.87 A 3.00 3.00 0 0 1 351.37 170.87 L 410.38 229.88 A 3.00 3.00 0 0 1 410.38 234.12 L 351.37 293.13 A 3.00 3.00 0 0 1 347.13 293.13 L 330.87 276.87 A 3.00 3.00 0 0 1 330.87 272.63 L 369.37 234.12 A 3.00 3.00 0 0 0 369.37 229.88 L 330.87 191.37 A 3.00 3.00 0 0 1 330.87 187.13 Z" fill="url(#d-bracket)"/>
+  <path d="M 206.13 224.87 A 3.00 3.00 0 0 1 210.37 224.87 L 245.88 260.37 A 3.00 3.00 0 0 0 250.12 260.37 L 306.63 203.87 A 3.00 3.00 0 0 1 310.87 203.87 L 327.13 220.13 A 3.00 3.00 0 0 1 327.13 224.37 L 250.12 301.38 A 3.00 3.00 0 0 1 245.88 301.38 L 189.87 245.37 A 3.00 3.00 0 0 1 189.87 241.13 Z" fill="url(#d-check)"/>
+</svg>

@@ -37,7 +37,6 @@
     hostInputsInitialized: false,
     setupPollTimer: null,
     sessionSyncTimer: null,
-    brandLogoTried: null,
     compareSeq: 0,
     settlingTimeout: false,
   };
@@ -136,6 +135,7 @@
     const root = document.documentElement;
     root.classList.add("theme-switching");
     root.setAttribute("data-theme", isDark ? "dark" : "light");
+    $("app-favicon").href = `/assets/brand/platform-logo-${isDark ? "dark" : "light"}.svg`;
     void root.offsetHeight;
     root.classList.remove("theme-switching");
     const btn = $("btn-theme-toggle");
@@ -143,28 +143,6 @@
     if (persist) {
       try { localStorage.setItem("sttp_theme", isDark ? "dark" : "light"); } catch (e) {}
     }
-  }
-
-  function applyBrandLogo(logoUrl) {
-    const img = $("brand-logo");
-    const placeholder = $("brand-logo-placeholder");
-    if (!img || !placeholder) return;
-    if (!logoUrl) {
-      img.hidden = true;
-      placeholder.hidden = false;
-      return;
-    }
-    if (state.brandLogoTried === logoUrl) return;
-    state.brandLogoTried = logoUrl;
-    img.onload = () => {
-      img.hidden = false;
-      placeholder.hidden = true;
-    };
-    img.onerror = () => {
-      img.hidden = true;
-      placeholder.hidden = false;
-    };
-    img.src = logoUrl;
   }
 
   function switchView(view, updateHash) {
@@ -257,8 +235,6 @@
     const env = state.envStatus;
     const sess = state.session;
     if (!env) return;
-
-    applyBrandLogo(env.brand_logo || null);
 
     const manifest = sess && sess.environment_manifest ? sess.environment_manifest : null;
     const funcInst = manifest && manifest.instances ? manifest.instances.function : null;

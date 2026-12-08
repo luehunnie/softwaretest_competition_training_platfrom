@@ -126,7 +126,7 @@ def browser():
         yield session
 
 
-def _tier_project_fixture(root: Path, with_brand_logo: bool = False) -> Path:
+def _tier_project_fixture(root: Path) -> Path:
     versions = root / "erp_versions"
     versions.mkdir(parents=True)
     catalog = read_json(PROJECT_DIR / "erp_versions/catalog.json")
@@ -157,10 +157,11 @@ def _tier_project_fixture(root: Path, with_brand_logo: bool = False) -> Path:
     shutil.copyfile(MATERIALS / "03 ERP部署/部署说明.txt", deployment / "部署说明.txt")
     (root / "赛后训练资料/01 选手材料").mkdir(parents=True)
     shutil.copytree(PROJECT_DIR / "platform_app/web", root / "platform_app/web")
-    if with_brand_logo:
-        brand = root / "assets/brand"
-        brand.mkdir(parents=True)
-        shutil.copyfile(PROJECT_DIR / "assets/brand/bailie-emblem.svg", brand / "platform-logo.svg")
+    brand = root / "assets/brand"
+    brand.mkdir(parents=True)
+    for theme in ("light", "dark"):
+        filename = f"platform-logo-{theme}.svg"
+        shutil.copyfile(PROJECT_DIR / "assets/brand" / filename, brand / filename)
     return root
 
 
@@ -187,6 +188,29 @@ def _write_extra_bugs_csv(path: Path, submission_dir: Path, count: int = 4):
             ])
 
 
+def _assert_brand_theme(browser, theme):
+    other_theme = "dark" if theme == "light" else "light"
+    brand = browser.eval(f"""(() => {{
+        const logo = document.getElementById("brand-logo-{theme}");
+        const otherLogo = document.getElementById("brand-logo-{other_theme}");
+        const rect = logo.getBoundingClientRect();
+        return {{
+            theme: document.documentElement.dataset.theme,
+            visible: getComputedStyle(logo).visibility === "visible",
+            width: rect.width,
+            height: rect.height,
+            loaded: logo.complete && logo.naturalWidth > 0,
+            otherDisplay: getComputedStyle(otherLogo).display,
+            favicon: document.getElementById("app-favicon").getAttribute("href"),
+        }};
+    }})()""")
+    assert brand["theme"] == theme
+    assert brand["visible"] and 38 <= brand["width"] <= 42 and 38 <= brand["height"] <= 42
+    assert brand["loaded"] is True
+    assert brand["otherDisplay"] == "none"
+    assert brand["favicon"] == f"/assets/brand/platform-logo-{theme}.svg"
+
+
 def test_load_theme_and_responsive_layout_zero_external_or_404(platform_env, browser):
     launch, _, _ = platform_env
     with launch() as server:
@@ -195,39 +219,20 @@ def test_load_theme_and_responsive_layout_zero_external_or_404(platform_env, bro
         browser.wait_for("document.querySelectorAll('#env-checks-tbody tr').length >= 12")
         browser.assert_clean(server.url)
 
-        # Brand logo 40x40 placeholder visible, img hidden, no prototype back-index link
-        brand = browser.eval("""(() => {
-            const img = document.getElementById("brand-logo");
-            const ph = document.getElementById("brand-logo-placeholder");
-            const rect = ph.getBoundingClientRect();
-            const cs = getComputedStyle(ph);
-            return {
-                imgHidden: img.hidden,
-                phText: ph.textContent.trim(),
-                phW: Math.round(rect.width),
-                phH: Math.round(rect.height),
-                borderStyle: cs.borderTopStyle,
-                hasBackIndex: Boolean(document.querySelector(".back-index")),
-                titleText: document.querySelector(".mast-title").textContent.trim(),
-            };
-        })()""")
-        assert brand["imgHidden"] is True
-        assert brand["phText"] == "LOGO"
-        assert 38 <= brand["phW"] <= 42 and 38 <= brand["phH"] <= 42
-        assert brand["borderStyle"] == "dashed"
-        assert brand["hasBackIndex"] is False
-        assert brand["titleText"] == "软件测试竞赛训练平台"
+        assert browser.eval("document.getElementById('brand-logo-placeholder') === null") is True
+        assert browser.eval("document.querySelector('.back-index') === null") is True
+        assert browser.eval("document.querySelector('.mast-title').textContent.trim()") == "软件测试竞赛训练平台"
 
         # Light -> Dark -> Persist after reload -> Light
-        assert browser.eval("document.documentElement.getAttribute('data-theme')") == "light"
+        _assert_brand_theme(browser, "light")
         browser.click("#btn-theme-toggle")
-        assert browser.eval("document.documentElement.getAttribute('data-theme')") == "dark"
+        _assert_brand_theme(browser, "dark")
         assert browser.eval("getComputedStyle(document.body).backgroundColor") == "rgb(17, 18, 20)"
         browser.reload()
         browser.wait_for("document.querySelectorAll('#env-checks-tbody tr').length >= 12")
-        assert browser.eval("document.documentElement.getAttribute('data-theme')") == "dark"
+        _assert_brand_theme(browser, "dark")
         browser.click("#btn-theme-toggle")
-        assert browser.eval("document.documentElement.getAttribute('data-theme')") == "light"
+        _assert_brand_theme(browser, "light")
 
         # Responsive single-row topbar & 4-col single-row stepper across 1024 / 1280 / 1440
         for width in (1024, 1280, 1440):
@@ -512,18 +517,31 @@ def test_extra_defect_tier_transition_89_to_90_and_100_to_101(platform_env, brow
         browser.assert_clean(server.url)
 
 
-def test_brand_logo_auto_replaces_placeholder_when_present(platform_env, browser, tmp_path):
+def test_hash_dark_theme_sets_initial_logo_and_favicon(platform_env, browser, tmp_path):
     launch, _, _ = platform_env
-    root = _tier_project_fixture(tmp_path / "brand-project", with_brand_logo=True)
+    root = _tier_project_fixture(tmp_path / "brand-project")
 
     with launch(project_dir=root) as server:
         browser.reset_logs()
-        browser.goto(server.url + "/")
-        browser.wait_for("""(() => {
-            const img = document.getElementById("brand-logo");
-            const ph = document.getElementById("brand-logo-placeholder");
-            return !img.hidden && ph.hidden && img.complete && img.naturalWidth > 0;
-        })()""")
+        # Register before app.js so the snapshot precedes its DOMContentLoaded handler.
+        browser.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
+            document.addEventListener("DOMContentLoaded", () => {
+                window.initialBrand = {
+                    theme: document.documentElement.dataset.theme,
+                    lightDisplay: getComputedStyle(document.getElementById("brand-logo-light")).display,
+                    darkDisplay: getComputedStyle(document.getElementById("brand-logo-dark")).display,
+                    favicon: document.getElementById("app-favicon").getAttribute("href"),
+                };
+            }, { once: true });
+        """})
+        browser.goto(server.url + "/#setup&theme=dark")
+        assert browser.eval("window.initialBrand") == {
+            "theme": "dark",
+            "lightDisplay": "none",
+            "darkDisplay": "block",
+            "favicon": "/assets/brand/platform-logo-dark.svg",
+        }
+        _assert_brand_theme(browser, "dark")
         browser.assert_clean(server.url)
 
 

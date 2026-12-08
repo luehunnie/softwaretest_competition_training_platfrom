@@ -5,14 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="api-health" content="/api/health">
   <title>软件测试竞赛训练平台</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2300468d'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-size='14' font-weight='700' fill='%23ddf7fe'%3EST%3C/text%3E%3C/svg%3E">
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="/assets/brand/platform-logo-light.svg">
   <script>
     (function () {
       var h = window.location.hash.replace(/^#/, "");
       var m = h.match(/(?:^|&)theme=(dark|light)(?:&|$)/);
       var t = m ? m[1] : null;
       if (!t) { try { t = localStorage.getItem("sttp_theme"); } catch (e) {} }
-      document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+      var theme = t === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("app-favicon").href = "/assets/brand/platform-logo-" + theme + ".svg";
     })();
   </script>
   <link rel="stylesheet" href="styles.css">
@@ -22,8 +24,8 @@
     <div class="topbar-mast">
       <div class="mast-brand">
         <div class="logo-slot">
-          <img id="brand-logo" class="brand-logo-img" alt="平台 Logo" hidden>
-          <div class="logo-placeholder" id="brand-logo-placeholder" aria-label="Logo 占位符">LOGO</div>
+          <img id="brand-logo-light" class="brand-logo-img brand-logo-light" src="/assets/brand/platform-logo-light.svg" alt="软件测试竞赛训练平台 Logo" width="40" height="40">
+          <img id="brand-logo-dark" class="brand-logo-img brand-logo-dark" src="/assets/brand/platform-logo-dark.svg" alt="软件测试竞赛训练平台 Logo" width="40" height="40">
         </div>
         <h1 class="mast-title">软件测试竞赛训练平台</h1>
       </div>

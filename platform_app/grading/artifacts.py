@@ -5,7 +5,7 @@ import json
 import math
 import re
 import tokenize
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -16,18 +16,11 @@ from .parsers import read_text
 SCRIPT_EXTENSIONS = {
     "python_selenium": ".py", "java_junit": ".java", "jmeter": ".jmx", "loadrunner": ".c", "postman": ".json",
 }
-SELENIUM_TASKS = {
-    "A7-01": (("FX-RETURN-FEE",), (105,)),
-    "A7-02": (("FX-RETURN-ZERO",), (100,)),
-    "A7-03": (("FX-WARN-LOW", "FX-WARN-EQ", "FX-WARN-HIGH"), (0, 1)),
-    "A7-04": (("FX-PRICE",), (3, Decimal("23.40"))),
-}
 _FUNCTION = (ast.FunctionDef, ast.AsyncFunctionDef)
-_ACTIONS = {"send_keys", "click", "find_element", "find_elements", "get_by_text", "execute_script"}
+_ACTIONS = {"send_keys", "click", "find_element", "find_elements", "get_by_text", "execute_script", "get"}
 _SOURCE_COMMENTS = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
-_STOCK_WARNING = "findstockwarningcount"
-_STOCK_VALUE = "getinoutstockcountmoney"
-_WARNING_SAMPLES = {"FX-WARN-LOW", "FX-WARN-EQ", "FX-WARN-HIGH"}
+_NUMBER = re.compile(r"(?<![a-z0-9.])-?\d+(?:\.\d+)?(?![a-z0-9.])", re.I)
+_UNKNOWN = object()
 
 
 def _call_name(call):
@@ -38,19 +31,16 @@ def _call_name(call):
     return ""
 
 
-def _asserts_value(node):
+def _assertion_pairs(node):
     if isinstance(node, ast.Assert):
-        if not isinstance(node.test, (ast.Compare, ast.BoolOp, ast.UnaryOp, ast.Call, ast.Attribute, ast.Subscript)):
-            return False
-        values = (node.test,)
-    elif isinstance(node, ast.Call) and _call_name(node).lower().startswith(("assert", "check_equal")):
-        values = (*node.args, *(argument.value for argument in node.keywords))
-    else:
-        return False
-    return any(
-        isinstance(part, (ast.Name, ast.Attribute, ast.Call, ast.Subscript))
-        for value in values for part in ast.walk(value)
-    )
+        for comparison in ast.walk(node.test):
+            if isinstance(comparison, ast.Compare):
+                operands = (comparison.left, *comparison.comparators)
+                yield from (pair for op, pair in zip(comparison.ops, zip(operands, operands[1:]))
+                            if isinstance(op, ast.Eq))
+    elif isinstance(node, ast.Call) and _call_name(node).lower().startswith(("assertequal", "assert_equal", "check_equal")):
+        if len(node.args) >= 2:
+            yield node.args[:2]
 
 
 def _python_modules(paths):
@@ -64,64 +54,133 @@ def _python_modules(paths):
     return modules, errors
 
 
-def _reachable_nodes(root, functions, assignments):
-    visited = set()
-    pending = [root]
-    while pending:
-        scope = pending.pop()
-        if scope in visited:
+def _python_value(node, values):
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        return values.get(node.id, _UNKNOWN)
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return tuple(_python_value(item, values) for item in node.elts)
+    if isinstance(node, ast.Call) and len(node.args) == 1:
+        value = _python_value(node.args[0], values)
+        if _call_name(node) in {"Decimal", "float", "str"}:
+            return value
+        if _call_name(node) == "int" and isinstance(value, (int, bool)):
+            return int(value)
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+        left, right = (_python_value(item, values) for item in (node.left, node.comparators[0]))
+        if _UNKNOWN not in (left, right) and isinstance(node.ops[0], (ast.Is, ast.IsNot)):
+            return (left is right) == isinstance(node.ops[0], ast.Is)
+    return _UNKNOWN
+
+
+def _assign_python_value(target, value, values):
+    if isinstance(target, ast.Name):
+        values[target.id] = value
+    elif isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, tuple):
+        for item, part in zip(target.elts, value):
+            _assign_python_value(item, part, values)
+
+
+def _selenium_nodes(nodes, functions, values, active=()):
+    for node in nodes:
+        if isinstance(node, (*_FUNCTION, ast.ClassDef)):
             continue
-        visited.add(scope)
-        for node in ast.walk(scope):
-            yield node
-            if isinstance(node, ast.Call):
-                pending.extend(functions.get(_call_name(node), ()))
-            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-                pending.extend(assignments.get(node.id, ()))
+        yield node, values
+        if isinstance(node, ast.For) and isinstance(items := _python_value(node.iter, values), tuple):
+            yield from _selenium_nodes([node.iter], functions, values, active)
+            for item in items:
+                _assign_python_value(node.target, item, values)
+                yield from _selenium_nodes(node.body, functions, values, active)
+            continue
+        if isinstance(node, ast.If) and isinstance(condition := _python_value(node.test, values), bool):
+            yield from _selenium_nodes(node.body if condition else node.orelse, functions, values, active)
+            continue
+        if isinstance(node, ast.Call):
+            name = _call_name(node)
+            if name in functions and name not in active:
+                function = functions[name]
+                names = [argument.arg for argument in (*function.args.posonlyargs, *function.args.args)]
+                if names and names[0] in {"self", "cls"} and isinstance(node.func, ast.Attribute):
+                    names = names[1:]
+                arguments = {key: _python_value(arg, values) for key, arg in zip(names, node.args)}
+                arguments.update({kw.arg: _python_value(kw.value, values) for kw in node.keywords})
+                yield from _selenium_nodes(function.body, functions, {**values, **arguments}, (*active, name))
+        yield from _selenium_nodes(ast.iter_child_nodes(node), functions, values, active)
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            for target in node.targets if isinstance(node, ast.Assign) else (node.target,):
+                _assign_python_value(target, _python_value(node.value, values), values)
 
 
-def inspect_selenium(paths):
+def _selenium_observations(nodes, sample_pages):
+    samples, active_sample, page = defaultdict(Counter), None, None
+    used_browser = False
+    for node, values in nodes:
+        if isinstance(node, ast.Call):
+            name = _call_name(node)
+            if name in _ACTIONS:
+                for argument in node.args:
+                    value = _python_value(argument, values)
+                    if isinstance(value, str):
+                        if value in sample_pages:
+                            active_sample = value
+                        elif name == "get":
+                            page = next((route for route in sample_pages.values() if value.rstrip("/").endswith(route)), page)
+                used_browser = True
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in sample_pages.values():
+            page = node.value
+        if not used_browser or active_sample is None or page != sample_pages[active_sample]:
+            continue
+        for pair in _assertion_pairs(node):
+            actual, expected = (_python_value(item, values) for item in pair)
+            if expected is _UNKNOWN:
+                actual, expected = expected, actual
+            if actual is _UNKNOWN and type(expected) in {str, int, float}:
+                samples[active_sample].update(Decimal(value) for value in _NUMBER.findall(str(expected)))
+    return samples
+
+
+def inspect_selenium(paths, spec):
     modules, errors = _python_modules(paths)
-    functions, assignments = defaultdict(list), defaultdict(list)
-    selenium_imported = False
-    roots = []
-    for path, module in modules.items():
-        body = [statement for statement in module.body if not isinstance(statement, (*_FUNCTION, ast.ClassDef))]
-        roots.append((path, ast.Module(body=body, type_ignores=[])))
-        for node in ast.walk(module):
-            if isinstance(node, ast.Import):
-                selenium_imported |= any(alias.name.split(".")[0] == "selenium" for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                selenium_imported |= (node.module or "").split(".")[0] == "selenium"
-            elif isinstance(node, _FUNCTION):
-                functions[node.name].append(node)
-                roots.append((path, node))
-            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                for target in targets:
-                    if isinstance(target, ast.Name) and node.value is not None:
-                        assignments[target.id].append(node.value)
+    tasks = spec["tasks"]
+    sample_pages = {sample["sample_code"]: task["page"] for task in tasks for sample in task.get("samples", [task])}
+    expectations = {}
+    for task in tasks:
+        if "samples" in task:
+            expectations.update({
+                sample["sample_code"]: Counter(
+                    Decimal(str(sample[key])) for key in ("expected_total", "low_critical") if key in sample
+                ) for sample in task["samples"]
+            })
+        else:
+            expectations[task["sample_code"]] = Counter(Decimal(str(value)) for value in task["expected"].values())
 
-    tasks = defaultdict(set)
-    for path, scope in roots if selenium_imported else ():
-        nodes = list(_reachable_nodes(scope, functions, assignments))
-        if not any(_asserts_value(node) for node in nodes):
+    covered = defaultdict(set)
+    for path, module in modules.items():
+        nodes = list(ast.walk(module))
+        if not any(
+            (isinstance(node, ast.Import) and any(alias.name.split(".")[0] == "selenium" for alias in node.names))
+            or (isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "selenium")
+            for node in nodes
+        ):
             continue
-        if not any(isinstance(node, ast.Call) and _call_name(node) in _ACTIONS for node in nodes):
-            continue
-        constants = [node.value for node in nodes if isinstance(node, ast.Constant)]
-        text = "\n".join(value.upper() for value in constants if isinstance(value, str))
-        numbers = {Decimal(str(value)) for value in constants if type(value) is int or type(value) is float}
-        numbers.update(Decimal(value) for value in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", text))
-        for task, (samples, expected) in SELENIUM_TASKS.items():
-            if all(
-                sample in text or (
-                    sample.startswith("FX-WARN-") and "FX-WARN-" in text and sample[8:] in text
-                )
-                for sample in samples
-            ) and set(expected) <= numbers:
-                tasks[task].add(path)
-    return dict(tasks), errors
+        functions = {node.name: node for node in nodes if isinstance(node, _FUNCTION)}
+        globals_ = {}
+        observations = _selenium_observations(_selenium_nodes(module.body, functions, globals_), sample_pages)
+        for function in functions.values():
+            observed = _selenium_observations(
+                _selenium_nodes(function.body, functions, globals_.copy(), (function.name,)), sample_pages,
+            )
+            for code, counts in observed.items():
+                observations[code] |= counts
+        for code, counts in observations.items():
+            if expectations[code] <= counts:
+                covered[code].add(path)
+    return {
+        task["id"]: set().union(*(covered[sample["sample_code"]] for sample in samples))
+        for task in tasks for samples in (task.get("samples", [task]),)
+        if all(covered[sample["sample_code"]] for sample in samples)
+    }, errors
 
 
 def _without_comments(source, keep_strings=False):
@@ -131,17 +190,29 @@ def _without_comments(source, keep_strings=False):
     )
 
 
-def _java_inputs(source):
-    values = {
-        name: number for name, number in re.findall(r"\bint\s+(\w+)\s*=\s*(-?\d+)\s*;", source)
-    }
-    for inputs in re.findall(r"(?:\b(?:amount|of)\s*\(|\{)\s*([\w\s,-]+?)[)}]", source):
-        supplied = [values.get(value.strip(), value.strip()) for value in inputs.split(",")]
-        if len(supplied) >= 3 and all(re.fullmatch(r"-?\d+", value) for value in supplied[:3]):
-            yield tuple(map(int, supplied[:3]))
+_JUNIT_TEST = re.compile(r"@(?:org\.junit\.)?(?:Test|ParameterizedTest)\b")
 
 
-def inspect_junit(paths):
+def _java_boundary(case, call, methods):
+    arguments = re.escape(re.sub(r"\s+", "", case["arguments_java"]))
+    invocation = rf"{call}\({arguments}\)"
+    if "throws" in case:
+        exception = re.escape(case["throws"]) + r"\.class"
+        return any(
+            re.search(rf"^@(?:org\.junit\.)?Test\(expected={exception}\).*{invocation}", method)
+            or re.search(rf"\bassertThrows\({exception},\(\)->(?:\{{)?{invocation}", method)
+            for method in methods
+        )
+    expected = case["expected"]
+    literal = str(expected).lower() if isinstance(expected, bool) else rf"{expected}[lL]?"
+    patterns = [rf"\bassertEquals\((?:{literal},{invocation}|{invocation},{literal})\)"]
+    if isinstance(expected, bool):
+        assertion = "assertTrue" if expected else "assertFalse"
+        patterns.append(rf"\b{assertion}\({invocation}\)")
+    return any(re.search(pattern, method) for method in methods for pattern in patterns)
+
+
+def inspect_junit(paths, spec):
     sources, errors = {}, {}
     for path in paths:
         try:
@@ -150,75 +221,181 @@ def inspect_junit(paths):
             errors[path] = str(exc)
         else:
             sources[path] = re.sub(r"(?<=\d)_(?=\d)", "", _without_comments(source))
-    implementation = [
-        path for path, source in sources.items()
-        if re.search(r"\bclass\s+SettlementRule\b", source)
-        and re.search(r"\bint\s+amount\s*\(\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*\)", source)
-        and all(re.search(pattern, source) for pattern in (
-            r"\breturn\b", r"\b50000\b", r"\bIllegalArgumentException\b", r"\w\s*\*\s*\w|\.\s*multiply\s*\(",
-            r"\b0?\.05\b|\b5\s*[%*/+]|\*\s*5\b|\b95\s*[%*/+]|\*\s*95\b",
-        ))
-    ]
+    class_name, method_name = (re.escape(spec[key]) for key in ("class_name", "method_name"))
+    signature = rf"\bstatic\s+{re.escape(spec['return_type'])}\s+{method_name}\s*\(\s*(.*?)\s*\)\s*\{{"
+    parameter_types = [parameter["type"] for parameter in spec["parameters"]]
+    exceptions = {case["throws"] for case in spec["boundary_cases"] if "throws" in case}
+    implementation = []
+    for path, source in sources.items():
+        match = re.search(signature, source, re.S)
+        if not match or not re.search(rf"\bclass\s+{class_name}\b", source):
+            continue
+        parameters = [parameter.strip().rsplit(maxsplit=1) for parameter in match[1].split(",")]
+        body = source[match.end():]
+        if (
+            [re.sub(r"\s+", "", parameter[0].removeprefix("final ")) for parameter in parameters] == parameter_types
+            and all(len(parameter) == 2 and re.search(rf"\b{re.escape(parameter[1])}\b", body) for parameter in parameters)
+            and re.search(r"\breturn\b", body)
+            and all(re.search(rf"\bthrow\s+new\s+{re.escape(exception)}\b", source) for exception in exceptions)
+        ):
+            implementation.append(path)
     tests = {
         path: source for path, source in sources.items()
         if re.search(r"\borg\.junit\b", source)
-        and re.search(r"@(?:org\.junit\.)?(?:Test|ParameterizedTest)\b", source)
-        and re.search(r"\b(?:assert[A-Z]\w*|fail)\s*\(", source)
-        and re.search(r"\bamount\s*\(", source)
+        and _JUNIT_TEST.search(source)
+        and re.search(rf"\b{class_name}\s*\.\s*{method_name}\s*\(", source)
     }
-    inputs = {values for source in tests.values() for values in _java_inputs(source)}
-    products = {quantity * price for quantity, price, _ in inputs}
-    coverage = {
-        "threshold": any(49990 <= gross < 50000 for gross in products) and 50000 in products,
-        "rounding": any(gross >= 50000 and gross % 20 == 10 for gross in products),
-        "zero_floor": any(quantity * price == discount for quantity, price, discount in inputs),
-        "coupon": any(0 < discount < quantity * price for quantity, price, discount in inputs),
-        "invalid_inputs": any(
-            (not 1 <= quantity <= 100 or not 1 <= price <= 100000 or not 0 <= discount <= quantity * price)
-            for quantity, price, discount in inputs
-        ) and any("IllegalArgumentException" in source for source in tests.values()),
-    }
+    methods = [
+        re.sub(r"\s+", "", chunk)
+        for source in tests.values()
+        for chunk in re.split(rf"(?={_JUNIT_TEST.pattern})", source)[1:]
+    ]
+    coverage = [case["id"] for case in spec["boundary_cases"]
+                if _java_boundary(case, rf"\b{class_name}\.{method_name}", methods)]
     return {
         "implementation": implementation,
         "tests": list(tests),
-        "test_methods": sum(len(re.findall(r"@(?:org\.junit\.)?(?:Test|ParameterizedTest)\b", s)) for s in tests.values()),
-        "boundary_cases": sorted(name for name, covered in coverage.items() if covered),
+        "test_methods": len(methods),
+        "boundary_cases": coverage,
         "errors": errors,
     }
 
 
-def _jmeter_components(tree):
+def _jmeter_children(tree):
     children = list(tree)
-    for node, subtree in zip(children[::2], children[1::2]):
-        if node.get("enabled") != "false":
-            yield node
-            yield from _jmeter_components(subtree)
+    return [(node, subtree) for node, subtree in zip(children[::2], children[1::2]) if node.get("enabled") != "false"]
 
 
-def inspect_jmeter(path: Path) -> dict:
+def _jmeter_components(tree):
+    for node, subtree in _jmeter_children(tree):
+        yield node, subtree
+        yield from _jmeter_components(subtree)
+
+
+def _performance_samples(spec):
+    return [spec[key] for key in ("control_sample", "slow_sample")]
+
+
+def _matches_endpoint(method, path, query, spec):
+    prefix = urlsplit(spec["base_url"]).path.rstrip("/")
+    return (
+        method.upper() == spec["method"]
+        and path in {spec["path"], prefix + spec["path"]}
+        and all(query.get(key) == [str(value)] for key, value in spec["query"].items())
+        and not any(query.get(key) for key in spec.get("omit_query", ()))
+    )
+
+
+def _parameter_values(expression, variables):
+    expression = variables.get(expression.removeprefix("${").removesuffix("}"), expression)
+    if expression.startswith("${__groovy("):
+        return {value.strip().strip("\"'") for value in re.split(r"\s*[?:]\s*", expression[:-2])[-2:]}
+    return {expression}
+
+
+def _jmeter_sample_codes(node, siblings, variables, spec, token_header):
+    method = node.findtext("stringProp[@name='HTTPSampler.method']", "")
+    url = urlsplit(node.findtext("stringProp[@name='HTTPSampler.path']", ""))
+    query = parse_qs(url.query, keep_blank_values=True)
+    query.update({
+        arg.findtext("stringProp[@name='Argument.name']"): [arg.findtext("stringProp[@name='Argument.value']", "")]
+        for arg in node.findall(".//elementProp[@elementType='HTTPArgument']")
+    })
+    if not _matches_endpoint(method, url.path, query, spec):
+        return set()
+    materials = _parameter_values(query.get("materialParam", [""])[0], variables)
+    status = False
+    body = {}
+    headers = set()
+    for child, _ in siblings:
+        if child.tag == "HeaderManager":
+            headers.update(
+                prop.text.casefold() for prop in child.findall(".//stringProp[@name='Header.name']") if prop.text
+            )
+        elif child.tag == "ResponseAssertion":
+            status |= (
+                child.findtext("stringProp[@name='Assertion.test_field']") == "Assertion.response_code"
+                and child.findtext("intProp[@name='Assertion.test_type']") in {"1", "2", "8", "16"}
+                and str(spec["http_status"]) in {prop.text for prop in child.findall("collectionProp/stringProp")}
+            )
+        elif (
+            child.tag == "JSONPathAssertion"
+            and child.findtext("boolProp[@name='JSONVALIDATION']") == "true"
+            and child.findtext("boolProp[@name='INVERT']") != "true"
+        ):
+            body[child.findtext("stringProp[@name='JSON_PATH']")] = child.findtext("stringProp[@name='EXPECTED_VALUE']", "")
+    if not (token_header.casefold() in headers and status and body.get("$.code") == str(spec["code"])):
+        return set()
+    barcodes = _parameter_values(body.get("$.data.rows[0].barCode", ""), variables)
+    return {
+        sample["sample_code"] for sample in _performance_samples(spec)
+        if sample["sample_code"] in materials & barcodes
+        and body.get("$.data.total") == str(sample["expected_total"])
+        and body.get("$.data.rows[0].lowCritical") in {str(sample["low_critical"]), rf"{sample['low_critical']}(?:\.0+)?"}
+    }
+
+
+def _jmeter_samplers(tree, scope=()):
+    children = _jmeter_children(tree)
+    scope += tuple(child for child in children if child[0].tag.endswith(("Assertion", "HeaderManager")))
+    for node, subtree in children:
+        if node.tag == "HTTPSamplerProxy":
+            yield node, (*scope, *_jmeter_children(subtree))
+        elif node.tag.endswith("Controller"):
+            yield from _jmeter_samplers(subtree, scope)
+
+
+def inspect_jmeter(path: Path, spec, token_header) -> dict:
     root = ET.parse(path).getroot()
     if root.tag != "jmeterTestPlan":
         raise ValueError("无效的 JMeter 测试计划")
     thread_groups, samplers, assertions = [], [], []
-    session_header = False
-    for node in _jmeter_components(root.find("hashTree")):
+    tree = root.find("hashTree")
+    if tree is None:
+        raise ValueError("JMeter 测试计划缺少组件")
+    components = list(_jmeter_components(tree))
+    plan_scope = tuple(
+        setting for node, subtree in components if node.tag == "TestPlan"
+        for setting in _jmeter_children(subtree) if setting[0].tag.endswith(("Assertion", "HeaderManager"))
+    )
+    variables = {
+        arg.findtext("stringProp[@name='Argument.name']"): arg.findtext("stringProp[@name='Argument.value']", "")
+        for node, _ in components if node.tag == "TestPlan"
+        for arg in node.findall(".//elementProp[@elementType='Argument']")
+    }
+    full_samples = set()
+    replay_sample = spec["control_sample"]["sample_code"]
+    replay_covered = False
+    for node, subtree in components:
         kind = node.get("testclass", node.tag)
         properties = {prop.get("name"): prop.text for prop in node.iter() if prop.text and prop.get("name")}
         if kind.endswith("ThreadGroup"):
-            thread_groups.append({
+            settings = {
                 "threads": properties.get("ThreadGroup.num_threads"),
                 "ramp_up": properties.get("ThreadGroup.ramp_time"),
                 "loops": properties.get("LoopController.loops"),
-            })
+            }
+            thread_groups.append(settings)
+            threads, ramp_up, loops = (
+                _parameter_values(settings[key] or "", variables) for key in ("threads", "ramp_up", "loops")
+            )
+            full_load = (
+                str(spec["users"]) in threads and str(spec["ramp_up_seconds"]) in ramp_up
+                and str(spec["iterations"]) in loops
+            )
+            replay = str(spec["replay_users"]) in threads and str(spec["replay_iterations"]) in loops
+            for sampler, scope in _jmeter_samplers(subtree, plan_scope):
+                samples = _jmeter_sample_codes(sampler, scope, variables, spec, token_header)
+                if full_load:
+                    full_samples.update(samples)
+                replay_covered |= replay and replay_sample in samples
         elif re.search(r"Sampler(?:Proxy)?$", kind):
             samplers.append({"method": properties.get("HTTPSampler.method"), "path": properties.get("HTTPSampler.path")})
         elif kind.endswith("Assertion"):
             assertions.append(kind)
-        elif kind == "HeaderManager":
-            session_header |= any(prop.text and prop.text.lower() == "x-access-token" for prop in node.iter())
     return {
         "thread_groups": thread_groups, "samplers": samplers, "assertions": assertions,
-        "session_header": session_header,
+        "matched": replay_covered and {sample["sample_code"] for sample in _performance_samples(spec)} <= full_samples,
     }
 
 
@@ -243,10 +420,12 @@ def inspect_jtl(path: Path) -> dict:
     count = len(elapsed)
     errors = sum(success.lower() == "false" for _, success, _ in rows)
     samples = {
-        (urlsplit(url).path.lower().rsplit("/", 1)[-1], material.upper())
-        for _, _, url in rows if url
-        for material in parse_qs(urlsplit(url).query).get("materialParam", ())
+        (urlsplit(url).path.lower(), material.upper())
+        for _, _, url in rows
+        for material in parse_qs(urlsplit(url).query).get("materialParam", ("",))
     }
+    if samples == {("", "")}:
+        samples.clear()
     return {
         "sample_count": count,
         "p95_ms": elapsed[math.ceil(count * 0.95) - 1] if count else None,
@@ -255,17 +434,54 @@ def inspect_jtl(path: Path) -> dict:
     }
 
 
-def inspect_loadrunner(path: Path) -> dict:
+def inspect_loadrunner(path: Path, spec, token_header) -> dict:
     code = _without_comments(read_text(path), keep_strings=True)
     pattern = r"\blr_{}_transaction\s*\(\s*\"([^\"\n]+)\""
     transactions = set(re.findall(pattern.format("start"), code)) & set(re.findall(pattern.format("end"), code))
-    requests = re.findall(r"\bweb_(?:url|custom_request|submit_data|submit_form)\s*\(\s*\"([^\"\n]+)\"", code)
-    assertion = bool(re.search(
-        r"\b(?:web_reg_find|web_find)\s*\(|\bHTTP_INFO_RETURN_CODE\b|\bLR_(?:FAIL|PASS)\b", code
-    ))
+    source = re.sub(r'"\s*"', "", code)
+    requests = []
+    endpoint = False
+    for kind, name, fields in re.findall(r'\bweb_(url|custom_request)\s*\(\s*"([^"]+)"(.*?);', source, re.S):
+        requests.append(name)
+        options = dict(re.findall(r'"(\w+)=([^"]*)"', fields))
+        url = urlsplit(options.get("URL", ""))
+        query = parse_qs(url.query, keep_blank_values=True)
+        if not _matches_endpoint(options.get("Method", "GET" if kind == "url" else ""), url.path, query, spec):
+            continue
+        samples = _performance_samples(spec)
+        parameter = re.fullmatch(r"\{(\w+)\}", query.get("materialParam", [""])[0])
+        if parameter is None:
+            continue
+        for variable in re.findall(rf'\blr_save_string\s*\(\s*(\w+)\s*,\s*"{parameter[1]}"\s*\)', source):
+            assignment = re.search(rf"\b{re.escape(variable)}\s*=\s*([^;]+);", source)
+            if assignment and all(f'"{sample["sample_code"]}"' in assignment[1] for sample in samples):
+                endpoint = True
+    json_parameters = {
+        field: param for param, field in re.findall(
+            r'\bweb_reg_save_param_json\s*\(\s*"ParamName=(\w+)"\s*,\s*"QueryString=([^"]+)"', source
+        )
+    }
+    comparisons = {
+        param: Decimal(quoted or numeric) for param, quoted, numeric in re.findall(
+            r'\b(?:strcmp|strtod)\s*\(\s*lr_eval_string\s*\(\s*"\{(\w+)\}"\s*\)\s*,'
+            r'\s*(?:"(-?\d+(?:\.\d+)?)"\s*\)\s*==\s*0\b|NULL\s*\)\s*==\s*(-?\d+(?:\.\d+)?)(?![\d.]))',
+            source,
+        )
+    }
+    response_checks = (
+        re.search(rf"\bweb_get_int_property\s*\(\s*HTTP_INFO_RETURN_CODE\s*\)\s*==\s*{spec['http_status']}\b", source)
+        and comparisons.get(json_parameters.get("$.code")) == spec["code"]
+        and all(comparisons.get(json_parameters.get("$.data.total")) == sample["expected_total"]
+                for sample in _performance_samples(spec))
+        and all(comparisons.get(json_parameters.get("$.data.rows[0].lowCritical")) == sample["low_critical"]
+                for sample in _performance_samples(spec))
+        and (barcode := json_parameters.get("$.data.rows[0].barCode"))
+        and re.search(rf'\bstrcmp\s*\(\s*lr_eval_string\s*\(\s*"\{{{barcode}\}}"\s*\)\s*,[^)]+\)\s*==\s*0\b', source)
+    )
+    header = re.search(rf'\bweb_add_(?:auto_)?header\s*\(\s*"{re.escape(token_header)}"\s*,', source, re.I)
     return {
-        "transactions": sorted(transactions), "requests": requests, "response_checks": assertion,
-        "stock_warning_request": _STOCK_WARNING in code.lower(),
+        "transactions": sorted(transactions), "requests": requests, "response_checks": bool(response_checks),
+        "matched": bool(transactions and endpoint and header and response_checks),
     }
 
 
@@ -287,7 +503,58 @@ def _postman_requests(container, inherited=""):
             yield item["request"], tests + "\n" + _postman_tests(item)
 
 
-def inspect_postman(path: Path) -> dict:
+_JS_LITERAL = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?\d+(?:\.\d+)?|true|false|null)"""
+
+
+def _js_value(literal):
+    if literal.startswith("'"):
+        return literal[1:-1]
+    return json.loads(literal, parse_int=Decimal, parse_float=Decimal)
+
+
+def _postman_assertions(tests):
+    tests = re.sub(r'''\[\s*(['"])(\w+)\1\s*\]''', r".\2", tests)
+    body_names = set(re.findall(r"\b(\w+)\s*=\s*pm\.response\.json\s*\(\s*\)", tests))
+    fields = {name: "" for name in body_names}
+    fields["pm.response.json()"] = ""
+    for names, parent, path in re.findall(r"\{([\w,\s]+)\}\s*=\s*(\w+)(\.[\w.]+)?", tests):
+        if parent in fields:
+            for name in names.split(","):
+                name = name.strip()
+                fields[name] = f"{fields[parent]}{path}.{name}"
+    actual = r"[\w.$]+(?:\(\s*\))?(?:[\w.$]|\s*\[\s*\d+\s*\])*"
+    assertions = defaultdict(set)
+    for field, operation, literal in re.findall(
+        rf"\bpm\.expect\s*\(\s*({actual})\s*\)\s*\.to\.(?:have\.|be\.)?(eql|equal|lengthOf|length)"
+        rf"\s*\(\s*({_JS_LITERAL})\s*\)", tests,
+    ):
+        compact = re.sub(r"\s+", "", field)
+        for alias, prefix in fields.items():
+            if compact == alias or compact.startswith((alias + ".", alias + "[")):
+                key = (prefix + compact[len(alias):]).lstrip(".")
+                if operation in {"lengthOf", "length"}:
+                    key += ".length"
+                assertions[key].add(_js_value(literal))
+                break
+        if compact == "pm.response.code":
+            assertions["http_status"].add(_js_value(literal))
+    for status in re.findall(r"\bpm\.response\.to\.have\.status\s*\(\s*(\d+)\s*\)", tests):
+        assertions["http_status"].add(Decimal(status))
+    return assertions
+
+
+def _postman_urls(url):
+    raw = url if isinstance(url, str) else url.get("raw", "")
+    if raw:
+        parsed = urlsplit(re.sub(r"^\{\{[^}]+\}\}", "", raw))
+        yield parsed.path, parse_qs(parsed.query, keep_blank_values=True)
+    if isinstance(url, dict) and "path" in url:
+        yield "/" + "/".join(url["path"]), {
+            entry["key"]: [entry.get("value", "")] for entry in url.get("query", ()) if not entry.get("disabled")
+        }
+
+
+def inspect_postman(path: Path, spec) -> dict:
     data = json.loads(read_text(path))
     if not isinstance(data, dict):
         return {}
@@ -299,34 +566,32 @@ def inspect_postman(path: Path) -> dict:
         return {}
     requests = list(_postman_requests(data))
     covered = set()
-    asserted = 0
-    status_checks = 0
+    asserted, status_checks = 0, 0
     for request, tests in requests:
-        url = request.get("url", "")
-        if isinstance(url, dict):
-            raw = url.get("raw", "") + " " + json.dumps((url.get("path"), url.get("query")))
-        else:
-            raw = url
-        if not re.search(r"\b(?:pm\.(?:expect|assert)|tests\s*\[|pm\.response\.to\.)", tests):
+        assertions = _postman_assertions(tests)
+        if not assertions:
             continue
         asserted += 1
-        if request.get("method", "GET").upper() != "GET":
-            continue
-        if (
-            re.search(r"\b(?:status\s*\(\s*200|response\.code|responseCode\.code|statusCode)\b", tests)
-            and re.search(r"(?:\.\s*code\b|\[\s*['\"]code['\"]\s*\]|\bcode\s*:|\{\s*code\b)", tests)
-        ):
+        if "http_status" in assertions and "code" in assertions:
             status_checks += 1
-        else:
-            continue
-        if _STOCK_WARNING in raw.lower() and re.search(r"\b(total|rows)\b", tests):
-            covered.update(sample for sample in _WARNING_SAMPLES if sample in raw.upper() and (
-                sample != "FX-WARN-LOW" or re.search(r"\blowCritical\b", tests)
-            ))
-        if _STOCK_VALUE in raw.lower() and all(re.search(rf"\b{key}\b", tests) for key in ("totalStock", "totalCount")):
-            if "FX-PRICE" in raw.upper():
-                covered.add("FX-PRICE")
+        urls = list(_postman_urls(request.get("url", "")))
+        authenticated = any(
+            header["key"].casefold() == spec["token_header"].casefold()
+            and header.get("value") and not header.get("disabled")
+            for header in request.get("header", ())
+        )
+        for target in spec["requests"]:
+            endpoint = {**target, "base_url": spec["base_url"]}
+            if (
+                authenticated and urls
+                and all(_matches_endpoint(request.get("method", ""), route, query, endpoint) for route, query in urls)
+                and all(
+                    assertions.get(field) == {Decimal(str(value)) if type(value) in {int, float} else value}
+                    for field, value in target["assertions"].items()
+                )
+            ):
+                covered.add(target["id"])
     return {
         "requests": len(requests), "asserted_requests": asserted, "status_checks": status_checks,
-        "covered_samples": sorted(covered),
+        "covered_requests": sorted(covered),
     }

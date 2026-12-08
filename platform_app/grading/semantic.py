@@ -82,7 +82,10 @@ _SYNONYMS = (
     ("post-response", "post response", "响应后脚本", "测试脚本页", "tests"),
 )
 
-_PUNCTUATION = re.compile(r"[\W_]+", re.UNICODE)
+_UNIT_SPACES = re.compile(
+    r"(?<=\d)[^\S\r\n]+(?=(?:ms|s)(?![a-z0-9])|毫秒|秒|元|%|倍|次|件|用户|(?:个|条)?样本|虚拟用户)"
+)
+_PUNCTUATION = re.compile(r"(?:[^\w.%]|_|(?<!\d)\.|\.(?!\d)|(?<!\d)%)+")
 _HAN = r"[\u3400-\u9fff]"
 _HAN_SPACES = re.compile(rf"(?<={_HAN}) +(?={_HAN})")
 
@@ -92,13 +95,18 @@ def folded(text: str) -> str:
 
 
 def normalized(text: str) -> str:
-    return _HAN_SPACES.sub("", _PUNCTUATION.sub(" ", folded(text)).strip())
+    text = _UNIT_SPACES.sub("", folded(text))
+    return _HAN_SPACES.sub("", _PUNCTUATION.sub(" ", text).strip())
 
 
 def _boundary(term):
     word = r"[a-z0-9]"
     left = rf"(?<!{word})" if term[0].isascii() else ""
     right = rf"(?!{word})" if term[-1].isascii() else ""
+    if term[0].isdigit():
+        left += r"(?<!\d\.)"
+    if term[-1].isdigit():
+        right += r"(?!\.\d|%)"
     return left + re.escape(term) + right
 
 

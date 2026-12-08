@@ -21,6 +21,7 @@ ROUND_KEYS = ("round_id", "erp_version", "started_at", "submitted_at", "duration
               "elapsed_seconds", "submit_reason")
 CODE_SECTIONS = {".py": "A7", ".java": "A11", ".c": "A9", ".jmx": "A9", ".jtl": "A9", ".json": "A13"}
 REFERENCE_DOCUMENTS = {"A3": "reference_cases.json", "A4": "reference_defects.json"}
+JUNIT_TEST = re.compile(r"@(?:org\.junit\.)?(?:Test|RunWith|ParameterizedTest)\b")
 
 
 def safe_file(root, relative):
@@ -138,7 +139,7 @@ def _reference_match(files, submission, section):
             postman = _postman_kind(submission) or ("collection" if code == "A13" else None)
             candidates = [path for path in candidates if postman and f"postman_{postman}" in path.name]
         if suffix == ".java":
-            is_test = "test" in source.stem.casefold() or "@Test" in submission["text"]
+            is_test = source.stem.endswith("Test") or bool(JUNIT_TEST.search(submission["text"]))
             candidates.sort(key=lambda path: path.stem.endswith("Test") != is_test)
         if candidates:
             return candidates[0].as_posix()
@@ -169,10 +170,24 @@ def _run(command, directory, deadline):
             return 124, stdout, stderr + f"\n重跑超时（{RERUN_SECONDS} 秒）。"
 
 
+def _java_test_source(script, snapshot, class_name):
+    if script.stem.endswith("Test") or JUNIT_TEST.search(script.read_text(encoding="utf-8-sig")):
+        return script
+    test_name = script.stem + "Test.java"
+    sibling = script.with_name(test_name)
+    if sibling.is_file():
+        return sibling
+    for name in dict.fromkeys((test_name, class_name + "Test.java")):
+        candidates = list(snapshot.rglob(name))
+        if len(candidates) == 1:
+            return candidates[0]
+    raise ApiError(400, "请选择归档中的 JUnit 测试源文件。")
+
+
 def _java_commands(config, script, snapshot, classes):
     javac, java = java_programs()
     jars = junit_jars(config)
-    if not java or not all(jar.is_file() for jar in jars):
+    if not javac or not java or not all(jar.is_file() for jar in jars):
         raise ApiError(409, "重跑 JUnit 需要 JDK、JUnit 4.13.2 和 Hamcrest。")
     package = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", script.read_text(encoding="utf-8-sig"))
     source_root = script.parent
@@ -283,7 +298,7 @@ class Review:
         return grade
 
     def rerun(self, round_id, relative, kind):
-        self._submitted_round(round_id)
+        record = self._submitted_round(round_id)
         archive = self.storage.archive_dir(round_id)
         script = safe_file(archive, relative)
         language = {".py": "python", ".java": "junit"}.get(script.suffix.lower())
@@ -299,6 +314,9 @@ class Review:
                 command = [sys.executable, "-B", str(script)]
                 code, stdout, stderr = _run(command, script.parent, deadline)
             else:
+                version = self.config.versions[record["erp_version"]]
+                rubric = read_json(self.config.version_dir / version["rubric"])
+                script = _java_test_source(script, snapshot, rubric["artifact_specs"]["A11"]["class_name"])
                 command, test_command = _java_commands(self.config, script, snapshot, Path(directory) / "classes")
                 code, stdout, stderr = _run(command, script.parent, deadline)
                 if code == 0:

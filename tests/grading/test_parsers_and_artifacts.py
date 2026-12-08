@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from platform_app.config import PROJECT_DIR, read_json
 from platform_app.grading.artifacts import (
     inspect_jmeter,
     inspect_jtl,
@@ -69,32 +70,36 @@ def test_reference_workbook_rows_with_chinese_cells():
 
 
 def test_static_inspection_of_real_reference_artifacts():
-    script = next(TOOLS.glob("*.py"))
-    tasks, errors = inspect_selenium([script])
+    version = PROJECT_DIR / "erp_versions/v09"
+    reference = version / "reference_answer"
+    spec = read_json(version / "rubric.json")["artifact_specs"]
+    script = reference / "A7_页面查询.py"
+    tasks, errors = inspect_selenium([script], spec["A7"])
     assert errors == {}
-    assert tasks == {f"A7-{index:02}": {script} for index in range(1, 5)}
+    assert tasks == {task["id"]: {script} for task in spec["A7"]["tasks"]}
 
-    java = inspect_junit(TOOLS.glob("*.java"))
-    assert java["implementation"] == [TOOLS / "SettlementRule.java"]
-    assert java["test_methods"] == 3
-    assert java["boundary_cases"] == ["coupon", "invalid_inputs", "rounding", "threshold", "zero_floor"]
+    java = inspect_junit(reference.glob("*.java"), spec["A11"])
+    assert java["implementation"] == [reference / "LedgerBalanceRule.java"]
+    assert java["test_methods"] == 6
+    assert java["boundary_cases"] == [case["id"] for case in spec["A11"]["boundary_cases"]]
 
-    jmeter = inspect_jmeter(next(TOOLS.glob("*.jmx")))
-    assert jmeter["thread_groups"] == [{"threads": "1", "ramp_up": "5", "loops": "3"}]
+    performance = {**spec["A9"], "http_status": 200, "code": 200}
+    token = spec["A13"]["token_header"]
+    jmeter = inspect_jmeter(next(reference.glob("*.jmx")), performance, token)
     assert jmeter["samplers"] == [{"method": "GET", "path": "/jshERP-boot/depotItem/findStockWarningCount"}]
     assert set(jmeter["assertions"]) == {"ResponseAssertion", "JSONPathAssertion"}
-    assert jmeter["session_header"]
+    assert jmeter["matched"]
 
-    loadrunner = inspect_loadrunner(TOOLS / "A9-LoadRunner" / "Action.c")
-    assert loadrunner["transactions"] == loadrunner["requests"] == ["stock_warning"]
-    assert loadrunner["response_checks"]
+    loadrunner = inspect_loadrunner(reference / "A9-LoadRunner" / "Action.c", performance, token)
+    assert loadrunner["transactions"] == loadrunner["requests"] == ["findStockWarningCount"]
+    assert loadrunner["response_checks"] and loadrunner["matched"]
 
-    collection = inspect_postman(next(TOOLS.glob("*collection.json")))
+    collection = inspect_postman(next(reference.glob("*collection.json")), spec["A13"])
     assert collection == {
         "requests": 4, "asserted_requests": 4, "status_checks": 4,
-        "covered_samples": ["FX-PRICE", "FX-WARN-EQ", "FX-WARN-HIGH", "FX-WARN-LOW"],
+        "covered_requests": ["A13-T1", "A13-T2", "A13-T3", "A13-T4"],
     }
-    environment = inspect_postman(next(TOOLS.glob("*environment.json")))
+    environment = inspect_postman(next(reference.glob("*environment.json")), spec["A13"])
     assert environment == {"environment_variables": ["base_url", "erp_token"]}
 
 
@@ -103,7 +108,7 @@ def test_real_jtl_csv_and_xml_metrics(tmp_path):
         stats = inspect_jtl(TOOLS / "实测证据" / f"FX-WARN-{sample}.jtl")
         assert stats == {
             "sample_count": 50, "p95_ms": latency, "error_rate": 0,
-            "scenarios": [["findstockwarningcount", f"FX-WARN-{sample}"]],
+            "scenarios": [["/jsherp-boot/depotitem/findstockwarningcount", f"FX-WARN-{sample}"]],
         }
     xml = tmp_path / "samples.jtl"
     xml.write_text('<testResults><httpSample t="100" s="true"/><sample t="120" s="false"/></testResults>')

@@ -133,6 +133,12 @@ def _tier_project_fixture(root: Path) -> Path:
     catalog["versions"] = catalog["versions"][:3]
     (versions / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
     for version in catalog["versions"]:
+        manifest_path = versions / version["manifest"]
+        manifest_path.parent.mkdir()
+        manifest = read_json(PROJECT_DIR / "erp_versions" / version["manifest"])
+        manifest["defect_ids"] = []
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        shutil.copytree(PROJECT_DIR / "erp_versions" / version["materials"], versions / version["materials"])
         rubric = read_json(PROJECT_DIR / "erp_versions" / version["rubric"])
         sections = [item for item in rubric["sections"] if item["code"] in ("A2", "A3", "A4")]
         sections[0].update(
@@ -155,7 +161,8 @@ def _tier_project_fixture(root: Path) -> Path:
     deployment = root / "赛后训练资料/03 ERP部署"
     deployment.mkdir(parents=True)
     shutil.copyfile(MATERIALS / "03 ERP部署/部署说明.txt", deployment / "部署说明.txt")
-    (root / "赛后训练资料/01 选手材料").mkdir(parents=True)
+    templates = Path("赛后训练资料/01 选手材料/提交模板")
+    shutil.copytree(PROJECT_DIR / templates, root / templates)
     shutil.copytree(PROJECT_DIR / "platform_app/web", root / "platform_app/web")
     brand = root / "assets/brand"
     brand.mkdir(parents=True)
@@ -288,6 +295,12 @@ def test_full_training_workflow_setup_exam_score_review_and_rerun(platform_env, 
         assert browser.eval("document.getElementById('exam-countdown').textContent.trim()") == "04:00:00"
         assert browser.eval("document.querySelectorAll('#exam-accounts-tbody tr').length") == 11
         assert "性能测试机仅用于性能测试" in browser.eval("document.getElementById('exam-nodes-grid').textContent")
+        materials = Path(browser.eval("document.getElementById('exam-materials-path').textContent.trim()"))
+        papers = PROJECT_DIR / "erp_versions" / drawn_ver / "materials"
+        assert {path.name: path.read_bytes() for path in materials.glob("*.docx")} == {
+            path.name: path.read_bytes() for path in papers.glob("*.docx")
+        }
+        assert (materials / "提交模板/XX-A4-Bug清单.xls").is_file()
 
         # One-click ERP reset
         func_srv.rows.append("压测脏数据")

@@ -135,8 +135,9 @@ class Sessions:
 
         version = self.config.versions[record["erp_version"]]
         rubric = read_json(self.config.version_dir / version["rubric"])
+        manifest = read_json(self.config.version_dir / version["manifest"])
         archive = self.storage.archive_submission(record["round_id"])
-        grade = grade_submission(archive, rubric)
+        grade = grade_submission(archive, rubric, manifest)
         elapsed = record["duration_seconds"] - _remaining(record, now)
         record.update(state="submitted", remaining=0, deadline=None, submitted_at=_timestamp(now),
                       submit_reason=reason, elapsed_seconds=round(elapsed, 3), grade=grade)

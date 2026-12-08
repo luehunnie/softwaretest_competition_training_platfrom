@@ -88,11 +88,15 @@ class Storage:
                 ON CONFLICT(round_id) DO UPDATE SET state = excluded.state, record = excluded.record
             """, (record["round_id"], record["state"], json.dumps(record)))
 
-    def refresh_workspace(self, source):
+    def refresh_workspace(self, materials, templates):
         for path in (self.materials_dir, self.submission_dir):
             if path.exists():
                 shutil.rmtree(path)
-        shutil.copytree(source, self.materials_dir)
+        self.materials_dir.mkdir()
+        for paper in materials.iterdir():
+            if paper.is_file() and paper.suffix.lower() == ".docx":
+                shutil.copy2(paper, self.materials_dir)
+        shutil.copytree(templates, self.materials_dir / "提交模板")
         self.submission_dir.mkdir()
 
     def archive_dir(self, round_id):

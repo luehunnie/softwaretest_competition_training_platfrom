@@ -13,11 +13,13 @@ from urllib.request import Request, urlopen
 import pytest
 
 from platform_app.config import Config, ERPInstance, PROJECT_DIR, read_json
+from platform_app.grading.parsers import parse_document
 from platform_app.server import PlatformServer
 from platform_app.services.runner import LocalRunner, check, java_programs, junit_jars
 
 MATERIALS = PROJECT_DIR / "赛后训练资料"
 ORIGINAL = MATERIALS / "01 选手材料"
+VERSIONS = PROJECT_DIR / "erp_versions"
 
 
 class FakeERP(BaseHTTPRequestHandler):
@@ -152,8 +154,27 @@ def test_environment_manifest_uses_distinct_default_hosts(tmp_path, monkeypatch)
     assert Config(data_dir=tmp_path).instances[1].access_url == "http://192.168.1.20:13000/"
 
 
-def test_reconfigure_restores_both_erp_instances_and_workspace(training):
+def test_reconfigure_restores_both_erp_instances_and_workspace(training, monkeypatch):
     launch, function, performance = training
+    versions = iter(("v02", "v10"))
+    monkeypatch.setattr("platform_app.services.environment.random.choice", lambda candidates: next(versions))
+
+    def assert_materials(materials, version_id):
+        source = VERSIONS / version_id
+        expected = {path.name: path.read_bytes() for path in (source / "materials").glob("*.docx")}
+        assert {path.name: path.read_bytes() for path in materials.glob("*.docx")} == expected
+        assert {path.name for path in materials.iterdir()} == expected.keys() | {"提交模板"}
+        assert {path.name: path.read_bytes() for path in (materials / "提交模板").iterdir()} == {
+            path.name: path.read_bytes() for path in (ORIGINAL / "提交模板").iterdir()
+        }
+        manifest = read_json(source / "manifest.json")
+        unit_spec = read_json(source / "rubric.json")["artifact_specs"]["A11"]
+        a1 = parse_document(materials / "A1-项目需求书.docx").text
+        a10 = parse_document(materials / "A10-单元测试要求.docx").text
+        assert manifest["business_date"] in a1 and "127.0.10.1:13000" in a1
+        assert unit_spec["class_name"] in a10
+        return a10
+
     with launch() as server:
         assert request(server, "/api/health") == {"ok": True}
         assert b"/api/health" in request(server, "/")
@@ -170,6 +191,7 @@ def test_reconfigure_restores_both_erp_instances_and_workspace(training):
             assert instance.rows == [f"初始单据 {version}"]
             instance.rows.append("选手新增单据")
         materials, submission = Path(first["materials_dir"]), Path(first["submission_dir"])
+        assert "FreightRule" in assert_materials(materials, version)
         changed = materials / "A1-项目需求书.docx"
         changed.write_bytes(b"modified")
         (materials / "额外文件.txt").touch()
@@ -182,8 +204,8 @@ def test_reconfigure_restores_both_erp_instances_and_workspace(training):
         for instance in (function, performance):
             assert instance.version == new_version
             assert instance.rows == [f"初始单据 {new_version}"]
-        assert changed.read_bytes() == (ORIGINAL / changed.name).read_bytes()
-        assert not (materials / "额外文件.txt").exists()
+        a10 = assert_materials(materials, new_version)
+        assert "MovingCostRule" in a10 and "FreightRule" not in a10
         assert list(submission.iterdir()) == []
         assert request(server, "/api/system/open-path", {"target": "materials"})["path"] == str(materials)
 
@@ -284,8 +306,9 @@ def test_confirmation_archive_reference_and_rerun(training, monkeypatch):
         (work / exercise).write_text(source, encoding="utf-8")
         (project / "等待.py").write_text("import time\ntime.sleep(20)\n", encoding="utf-8")
         report, cases = "07-A7-自动化测试报告.docx", "07-A3-测试用例.xls"
-        shutil.copyfile(ORIGINAL / "A1-项目需求书.docx", project / report)
-        shutil.copyfile(ORIGINAL / "提交模板/XX-A3-测试用例.xls", project / cases)
+        materials = Path(first["materials_dir"])
+        shutil.copyfile(materials / "A1-项目需求书.docx", project / report)
+        shutil.copyfile(materials / "提交模板/XX-A3-测试用例.xls", project / cases)
         image = MATERIALS / "04 标准答案/工具答案/实测证据/A7-01.png"
         shutil.copyfile(image, project / "运行截图.png")
         started = request(server, "/api/session/start", {})
@@ -311,7 +334,7 @@ def test_confirmation_archive_reference_and_rerun(training, monkeypatch):
         reference = request(server, f"{round_url}/reference-file?{ref_query}")
         assert reference["text"] == (answers / "reference_summary.md").read_text(encoding="utf-8")
         assert reference["view_kind"] == "document"
-        assert reference["blocks"][0] == {"type": "heading", "index": 1, "text": f"{version} {first['prepared_version']['version_name']}参考答案"}
+        assert reference["blocks"][0] == {"type": "heading", "index": 1, "text": f"{version.upper()} {first['prepared_version']['version_name']}参考答案"}
         assert "annotations" not in reference
         original = request(server, f"{round_url}/submission-file?" + urlencode({"path": exercise}))
         assert original["path"] == exercise and original["text"] == source
@@ -390,7 +413,7 @@ def score_fixture(root):
     catalog["versions"] = catalog["versions"][:2]
     (versions / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
     for version in catalog["versions"]:
-        rubric = read_json(PROJECT_DIR / "erp_versions" / version["rubric"])
+        rubric = read_json(VERSIONS / version["rubric"])
         sections = [item for item in rubric["sections"] if item["code"] in ("A2", "A3", "A4")]
         sections[0].update(max_score=100, criteria=[
             {"id": identifier, "name": concept, "kind": "semantic_concepts",
@@ -403,13 +426,17 @@ def score_fixture(root):
         path = versions / version["rubric"]
         path.parent.mkdir()
         path.write_text(json.dumps(rubric), encoding="utf-8")
+        manifest = read_json(VERSIONS / version["manifest"])
+        manifest["defect_ids"] = []
+        (versions / version["manifest"]).write_text(json.dumps(manifest), encoding="utf-8")
+        shutil.copytree(VERSIONS / version["materials"], versions / version["materials"])
         answers = versions / version["reference_answer"]
         answers.parent.mkdir()
         shutil.copyfile(PROJECT_DIR / "erp_versions" / version["reference_answer"], answers)
     deployment = root / "赛后训练资料/03 ERP部署"
     deployment.mkdir(parents=True)
     shutil.copyfile(MATERIALS / "03 ERP部署/部署说明.txt", deployment / "部署说明.txt")
-    (root / "赛后训练资料/01 选手材料").mkdir()
+    shutil.copytree(ORIGINAL / "提交模板", root / "赛后训练资料/01 选手材料/提交模板")
     web = root / "platform_app/web"
     web.mkdir(parents=True)
     (web / "index.html").write_text("<h1>Local configuration</h1>", encoding="utf-8")
@@ -464,20 +491,31 @@ def test_extra_defect_review_updates_89_90_100_and_101_tiers(training, tmp_path)
         assert [(item["total_score"], item["grade_tier"]) for item in history] == [(101, "超满分大魔王"), (90, "测试界扫地僧")]
 
 
-def test_junit_replays_saved_sources(training):
+@pytest.mark.parametrize("version", [item["version_id"] for item in read_json(VERSIONS / "catalog.json")["versions"]])
+def test_junit_replays_saved_sources(training, monkeypatch, version):
+    monkeypatch.setattr("platform_app.services.environment.random.choice", lambda candidates: version)
     launch, _, _ = training
     with launch() as server:
-        if not java_programs()[0] or not all(path.is_file() for path in junit_jars(server.config)):
-            pytest.skip("本机未配置 JDK 和 JUnit 4")
         prepared = prepare(server)
-        project = Path(prepared["submission_dir"]) / "结算 项目"
+        assert prepared["prepared_version"]["version_id"] == version
+        project = Path(prepared["submission_dir"]) / "Java 项目"
         project.mkdir()
-        reference = PROJECT_DIR / "erp_versions/v01/reference_answer"
-        for name in ("SettlementRule.java", "SettlementRuleTest.java"):
+        reference = VERSIONS / version / "reference_answer"
+        spec = read_json(VERSIONS / version / "rubric.json")["artifact_specs"]["A11"]
+        implementation, test = (f"{spec['class_name']}{suffix}.java" for suffix in ("", "Test"))
+        for name in (implementation, test):
             shutil.copyfile(reference / name, project / name)
+        (project / "07-A11-单元测试报告.md").write_text("程序源代码\n单元测试代码\n执行结果", encoding="utf-8")
         started = request(server, "/api/session/start", {})
         request(server, "/api/session/submit", {"confirmed": True})
-        result = request(server, f"/api/rounds/{started['round_id']}/rerun",
-                         {"path": "结算 项目/SettlementRuleTest.java", "kind": "junit"})
+        url = f"/api/rounds/{started['round_id']}"
+        compare = request(server, url + "/compare?" + urlencode({"submission_path": f"Java 项目/{test}"}))
+        assert compare["reference"]["path"] == test
+        assert compare["section_summary"]["code"] == "A11"
+        rerun = {"path": f"Java 项目/{implementation if version == 'v09' else test}", "kind": "junit"}
+        if not java_programs()[0] or not all(path.is_file() for path in junit_jars(server.config)):
+            request(server, url + "/rerun", rerun, status=409)
+            pytest.skip("本机未配置 JDK 和 JUnit 4")
+        result = request(server, url + "/rerun", rerun)
         assert result["exit_code"] == 0, result
-        assert "OK (" in result["stdout"]
+        assert f"OK ({len(spec['boundary_cases'])} tests)" in result["stdout"]

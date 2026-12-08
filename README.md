@@ -12,9 +12,9 @@
 
 ## 核心特性
 
-- 从 `v01`–`v10` 共 10 套 ERP 缺陷版本中随机轮换。功能机与性能机使用独立 IP 和相同端口，两套实例可分别重置到本轮版本的初始状态。
+- 开考前从 `v01`–`v10` 随机抽取一卷，分发对应的 5 份 Word 考卷和共享提交模板。功能机与性能机使用独立 IP 和相同端口，两套实例可分别重置到本轮版本的初始状态。
 - 本地 Web 界面支持浅色和深色主题。训练计时可暂停和继续，倒计时归零时自动交卷。
-- 解析 Word（`.doc`、`.docx`）、Excel（`.xls`、`.xlsx`）、CSV、Markdown 和纯文本答卷，按评分点识别语义等价表述。总分由满分 100 分的基础分与额外缺陷加分组成，对应 7 档成绩。
+- 解析 Word（`.doc`、`.docx`）、Excel（`.xls`、`.xlsx`）、CSV、Markdown 和纯文本答卷，按抽中版本的评分表核对缺陷、脚本与报告。总分由满分 100 分的基础分与额外缺陷加分组成，对应 7 档成绩。
 - 按轮次归档答卷和 ERP 版本。双栏可独立滚动，对照历史答卷与对应参考答案，查看文档或代码的扣分批注，并在本机重跑归档的 Python 脚本和 Java/JUnit 测试。
 
 ## 快速开始
@@ -93,20 +93,20 @@ sudo ifconfig lo0 alias 127.0.20.1
 
 ### 训练版本
 
-| 编号 | 名称 |
-| --- | --- |
-| `v01` | 基础联调 |
-| `v02` | 仓储结算 |
-| `v03` | 订单对账 |
-| `v04` | 采购与销售 |
-| `v05` | 库存与支出 |
-| `v06` | 应退与应收 |
-| `v07` | 仓库协作 |
-| `v08` | 单据与结存 |
-| `v09` | 业务复核 |
-| `v10` | 库存与账务 |
+| 编号 | 名称 | 业务日期 | Java 单元测试题 |
+| --- | --- | --- | --- |
+| `v01` | 综合商贸联调 | 2026-11-25 | `SettlementRule` |
+| `v02` | 校园器材配送 | 2026-12-01 | `FreightRule` |
+| `v03` | 暖通备件补货 | 2026-10-19 | `ReorderRule` |
+| `v04` | 餐饮连锁周结 | 2026-09-23 | `InvoiceTaxRule` |
+| `v05` | 户外用品退换 | 2026-08-12 | `RefundCalcRule` |
+| `v06` | 印刷车间发料 | 2026-07-21 | `TierDiscountRule` |
+| `v07` | 汽修配件调拨 | 2026-06-17 | `CreditCheckRule` |
+| `v08` | 展会物资联运 | 2026-05-13 | `TransferQuotaRule` |
+| `v09` | 美术器材日结 | 2026-04-22 | `LedgerBalanceRule` |
+| `v10` | 工地工具结存 | 2026-03-31 | `MovingCostRule` |
 
-每套版本有自己的训练评分表和参考答案。 [版本清单](erp_versions/catalog.json)
+十套考题各有业务数据、缺陷清单、评分表和参考答案，也各有 Selenium 页面查询样本、性能对照和慢查询样本，以及 Postman 请求参数与断言。每轮素材目录包含该卷的 A1 项目需求书、A6 自动化、A8 性能、A10 单元和 A12 接口考卷及 `提交模板/`。 [版本清单](erp_versions/catalog.json) · [共享提交模板](<赛后训练资料/01 选手材料/提交模板/>)
 
 ### 评分体系
 
@@ -139,7 +139,7 @@ sudo ifconfig lo0 alias 127.0.20.1
 | 目录或入口 | 用途 |
 | --- | --- |
 | [`assets/`](assets/) | 平台 Logo |
-| [`erp_versions/`](erp_versions/) | ERP 版本清单、初始数据、评分表与参考答案 |
+| [`erp_versions/`](erp_versions/) | 各版 `manifest.json`、`seed.sql`、`materials/`、`rubric.json` 与 `reference_answer/` |
 | [`platform_app/`](platform_app/) | 本地服务、Web 界面、判分与复盘 |
 | [`tests/`](tests/) | 自动化测试 |
 | [`赛后训练资料/`](赛后训练资料/) | 选手材料、Windows 环境配置和 ERP 部署资料 |
@@ -155,7 +155,7 @@ sudo ifconfig lo0 alias 127.0.20.1
 .venv/bin/pytest tests/
 ```
 
-端到端测试需要本机浏览器，可用 `CHROME_BIN` 指定可执行文件。找不到支持的浏览器时，端到端测试会跳过。
+全量测试包含十卷参考答卷自判，以及 Chrome CDP 端到端测试。可用 `CHROME_BIN` 指定浏览器。JUnit 重跑测试需要 JDK、JUnit 4.13.2 和 Hamcrest 1.3，可用 `JAVA_HOME` 和 `ERP_JUNIT_DIR` 指定位置。
 
 ## 许可证
 

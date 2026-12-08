@@ -55,6 +55,8 @@ def _feedback(code, criterion, details, expected_defects):
             reason = f"识别到 {details['task_count']} 项有效脚本任务，要求至少 {criterion['min_tasks']} 项。"
         if missing:
             reason += "未验证的脚本要点包括" + "、".join(check["name"] for check in missing) + "。"
+        if boundaries := details["artifacts"].get("missing_boundary_cases"):
+            reason += "未覆盖的边界用例包括" + "、".join(boundaries) + "。"
         checks = missing or criterion["required_checks"]
         reference = "、".join(
             f"{check['name']}（{'、'.join(group[0] for group in check['concept_groups'])}）" for check in checks

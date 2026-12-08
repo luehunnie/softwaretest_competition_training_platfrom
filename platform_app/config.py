@@ -87,6 +87,13 @@ class Config:
             for version in read_json(self.version_dir / "catalog.json")["versions"]
         }
 
+    def version_materials(self, version_id):
+        return self.version_dir / self.versions[version_id]["materials"]
+
+    @property
+    def submission_templates(self):
+        return self.project_dir / "赛后训练资料" / "01 选手材料" / "提交模板"
+
     @cached_property
     def training_password(self):
         deployment = (self.deployment_dir / "部署说明.txt").read_text(encoding="utf-8-sig")

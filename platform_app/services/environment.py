@@ -159,7 +159,7 @@ class Environment:
             if failed:
                 raise RuntimeError("环境检测未通过：" + "、".join(failed))
             self._log("刷新原始素材并创建空提交目录。")
-            self.storage.refresh_workspace(self.config.project_dir / "赛后训练资料" / "01 选手材料")
+            self.storage.refresh_workspace(self.config.version_materials(version), self.config.submission_templates)
             self._log("环境已就绪。")
         except Exception as exc:
             logging.exception("环境配置失败")

@@ -107,10 +107,11 @@ def extract_records(document: Document, kind: str) -> list[dict[str, str]]:
     return list(_tabular_records(document, kind)) or list(_text_records(document, kind))
 
 
-def record_text(fields):
+def record_text(fields, *, include_expected=True):
     return "\n".join(
         fields[name] for name in ("module", "title", "summary", "role", "requirement", "preconditions",
-                                  "input", "steps", "expected", "actual", "evidence") if name in fields
+                                  "input", "steps", "expected", "actual", "evidence")
+        if name in fields and (include_expected or name != "expected")
     )
 
 

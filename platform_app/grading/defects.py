@@ -8,7 +8,7 @@ from .semantic import concept_hits, folded
 
 
 def reference_defect(fields, expected_defects):
-    text = record_text({name: value for name, value in fields.items() if name != "expected"})
+    text = record_text(fields, include_expected=False)
     symptom = " ".join(fields.get(field, "") for field in ("title", "summary", "actual"))
     phase_groups = [["审核前"], ["审核后"]]
     steps = re.sub(
@@ -20,14 +20,22 @@ def reference_defect(fields, expected_defects):
         reference_phase = concept_hits(defect["title"], phase_groups)
         if phase and reference_phase and phase.isdisjoint(reference_phase):
             continue
+        sample_code = defect["sample_code"]
+        sample = concept_hits(text, [[sample_code]])
+        if not sample and previous_version_sample(text, sample_code):
+            continue
         groups = defect["semantic_concepts"]
         hits = set(concept_hits(text, groups))
-        sample = defect["sample_code"] and concept_hits(text, [[defect["sample_code"]]])
         if not concept_hits(symptom, groups[-1:]):
             continue
         if len(hits) == len(groups) or (sample and set(range(1, len(groups))) <= hits):
             matches.append((bool(sample), len(hits) / len(groups), len(groups), defect["id"]))
     return max(matches)[-1] if matches else None
+
+
+def previous_version_sample(text, sample):
+    _, dash, suffix = folded(sample).partition("-")
+    return bool(dash and re.search(rf"(?<![a-z0-9-])[a-z][a-z0-9]*-{re.escape(suffix)}(?![a-z0-9-])", folded(text)))
 
 
 def score_bug_coverage(matched, criterion, screenshot_ids):
@@ -51,10 +59,14 @@ def score_bug_coverage(matched, criterion, screenshot_ids):
     }
 
 
-def _verified_performance(fields, paths, inspect_jtl):
+def _verified_performance(fields, paths, inspect_jtl, spec):
     report = folded(" ".join(fields.get(name, "") for name in ("actual", "summary", "evidence")))
-    scenario = re.search(r"\bfx-warn-(low|slow)\b", folded(record_text(fields)))
-    if not scenario:
+    observations = " ".join(fields.get(name, "") for name in ("title", "summary", "steps", "actual"))
+    samples = [
+        spec[key]["sample_code"] for key in ("control_sample", "slow_sample")
+        if concept_hits(observations, [[spec[key]["sample_code"]]])
+    ]
+    if len(samples) != 1:
         return False
     actual_p95 = re.search(r"\bp95\s*(?:耗时|是|为|=|:)?\s*(\d+(?:\.\d+)?)\s*(?:ms|毫秒)", report)
     actual_error = re.search(r"(?:错误率|error rate)\s*(?:是|为|=|:)?\s*(\d+(?:\.\d+)?)\s*%", report)
@@ -62,18 +74,19 @@ def _verified_performance(fields, paths, inspect_jtl):
         if path.suffix.lower() != ".jtl":
             continue
         stats = inspect_jtl(path)
-        if not stats or stats["sample_count"] < 50:
+        if not stats or stats["sample_count"] < spec["sample_count"]:
             continue
-        if stats["scenarios"] != [["findstockwarningcount", scenario[0].upper()]]:
+        if stats["scenarios"] != [[spec["request_path"].lower(), samples[0].upper()]]:
             continue
-        if actual_p95 and stats["p95_ms"] > 500 and float(actual_p95[1]) == stats["p95_ms"]:
+        if actual_p95 and stats["p95_ms"] > spec["p95_limit_ms"] and float(actual_p95[1]) == stats["p95_ms"]:
             return True
-        if actual_error and stats["error_rate"] > 1 and float(actual_error[1]) == round(stats["error_rate"], 2):
+        if (actual_error and stats["error_rate"] > spec["max_error_rate_pct"]
+                and float(actual_error[1]) == round(stats["error_rate"], 2)):
             return True
     return False
 
 
-def collect_defects(records, expected_defects, files, root, inspect_jtl):
+def collect_defects(records, expected_defects, files, root, inspect_jtl, performance_spec):
     matched, screenshot_ids, candidates = {}, set(), {}
     fingerprints = {}
     for document, fields in records:
@@ -97,7 +110,7 @@ def collect_defects(records, expected_defects, files, root, inspect_jtl):
         for key in keys:
             fingerprints[key] = defect_id
         evidence = {files[path] for path in linked} | inline
-        verified = _verified_performance(fields, linked, inspect_jtl)
+        verified = _verified_performance(fields, linked, inspect_jtl, performance_spec)
         if defect_id in candidates:
             candidate = candidates[defect_id]
             candidate["evidence"] = sorted(evidence | set(candidate["evidence"]))

@@ -214,6 +214,9 @@ class LocalRunner:
             missing = missing_components(self.config)
             if missing:
                 raise RuntimeError("随包 ERP 缺少 " + "、".join(missing) + "，请完整解压训练包并重新启动平台。")
+            if all(item["ok"] for item in self.check_erp(instance)):
+                self.services[instance.target].version = version
+                return
             previous = self.services.pop(instance.target, None)
             if previous:
                 previous.close()
@@ -270,10 +273,12 @@ class LocalRunner:
             time.sleep(1)
 
     def reset(self, instance, version):
+        payload = {"version": version, "confirm": True}
         if self.native:
             self._check_running(instance)
-        key = reset_key(instance, self.config)
-        payload = {"key": key, "version": version, "confirm": True}
+            if version == self.services[instance.target].version:
+                payload["set_startup_version"] = True
+        payload["key"] = reset_key(instance, self.config)
         result = json.loads(_request(instance.reset_host or instance.host, instance.reset_port,
                                      "/api/reset", payload, timeout=120))
         if (result["ok"], result["instance_type"], result["erp_version"]) != (True, instance.target, version):

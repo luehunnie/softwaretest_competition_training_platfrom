@@ -1,14 +1,18 @@
 import importlib.util
 import json
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 from threading import Thread
 from unittest.mock import MagicMock, Mock
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 import pytest
+
+from platform_app.config import Config, ERPInstance
+from platform_app.services.runner import LocalRunner, _request
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +138,69 @@ def test_reset_api_restores_seeds_flushes_sessions_and_preserves_active_version(
     monkeypatch.setattr(reset, 'STARTUP_VERSION', 'v07')
     reset.initialize_training_version()
     assert request(url, '/api/status')[1]['erp_version'] == 'v07'
+
+
+@pytest.fixture
+def windows_runner(reset_service, monkeypatch):
+    _, url, _, _ = reset_service
+    instance = ERPInstance('performance', '127.0.0.1', 13000, urlsplit(url).port)
+    runner = LocalRunner(Config())
+    runner.native = True
+    monkeypatch.setattr('platform_app.services.windows_erp.WindowsJob', Mock)
+    monkeypatch.setattr('platform_app.services.windows_erp.WindowsERP.start', Mock())
+    monkeypatch.setattr('platform_app.services.runner.missing_components', lambda config: [])
+
+    def erp_request(host, port, path, *args, **kwargs):
+        if path == '/healthz':
+            return b'1'
+        return _request(host, port, path, *args, **kwargs)
+
+    monkeypatch.setattr('platform_app.services.runner._request', erp_request)
+    runner.ensure_started(instance, 'v03', True, print)
+    return runner, instance
+
+
+def test_windows_erp_reuses_service_and_preserves_round_on_restart(reset_service, windows_runner, monkeypatch):
+    reset, _, events, _ = reset_service
+    runner, instance = windows_runner
+    service = runner.services[instance.target]
+    events.clear()
+    runner.ensure_started(instance, 'v10', True, print)
+    assert runner.services[instance.target] is service
+    service.job.close.assert_not_called()
+    runner.reset(instance, 'v10')
+    assert all(item['ok'] for item in runner.check_erp(instance, 'v10'))
+    assert events == [
+        'CLEAR', 'BASE DATA', '30训练账号与业务.sql', 'v10',
+        ('state', 'v10', 'v10'), 'FLUSHDB', 'COMMIT',
+    ]
+
+    events.clear()
+    assert reset.STARTUP_VERSION == 'v10'
+    reset.initialize_training_version()
+    assert events == ['COMMIT']
+
+    runner.reset(instance, 'v05')
+    events.clear()
+    monkeypatch.setattr(reset, 'STARTUP_VERSION', 'v10')
+    reset.initialize_training_version()
+    assert events == ['COMMIT']
+    assert reset.active_version() == 'v05'
+
+
+def test_windows_erp_restarts_after_process_exit_or_rebind(windows_runner):
+    runner, instance = windows_runner
+    original = runner.services[instance.target]
+    original.processes[Path('java.log')] = Mock(returncode=1, poll=Mock(return_value=1))
+    runner.ensure_started(instance, 'v03', True, print)
+    original.job.close.assert_called_once()
+    restarted = runner.services[instance.target]
+    assert restarted is not original
+
+    rebound = replace(instance, port=13001)
+    runner.ensure_started(rebound, 'v03', True, print)
+    restarted.job.close.assert_called_once()
+    assert runner.services[instance.target].instance == rebound
 
 
 def test_reset_api_validates_input_and_keeps_active_version_if_redis_fails(reset_service):

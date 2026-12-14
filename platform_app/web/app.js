@@ -474,7 +474,7 @@
         return `<p><strong>${R.escapeHtml(c.name)} ${R.formatScore(c.score)} / ${R.formatScore(c.max_score)}</strong>
           ${ann ? R.escapeHtml(ann.reason) : ""}</p>`;
       }).join("");
-      return `<tr class="${sec.missing ? "row-missing" : loss > 0 ? "row-loss" : "row-full"}" data-section-code="${R.escapeHtml(sec.code)}">
+      return `<tr class="${sec.score < sec.max_score ? "row-loss" : "row-full"}${sec.missing ? " row-missing" : ""}" data-section-code="${R.escapeHtml(sec.code)}">
         <td><strong>${R.escapeHtml(sec.title)}</strong><small>${R.escapeHtml(sec.section_group)}</small></td>
         <td><strong>${R.formatScore(sec.score)}</strong> / ${R.formatScore(sec.max_score)}</td>
         <td>${status}</td>

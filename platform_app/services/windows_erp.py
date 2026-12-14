@@ -138,6 +138,9 @@ class WindowsERP:
             self.package / MYSQLD, "--no-defaults", "--console", f"--basedir={self.package / 'mysql'}",
             f"--datadir={data}", "--mysqlx=OFF", "--secure-file-priv=NULL", "--skip-log-bin",
             f"--bind-address={LOCAL}", f"--port={self.db_port}", "--default-time-zone=+08:00",
+            "--innodb-buffer-pool-size=32M", "--innodb-log-buffer-size=4M",
+            "--innodb-redo-log-capacity=32M", "--innodb-log-writer-threads=OFF",
+            "--table-open-cache=256", "--table-open-cache-instances=4", "--key-buffer-size=1M",
         ]
         fresh = not data.exists()
         marker = data / "schema.ready"
@@ -194,10 +197,14 @@ class WindowsERP:
         self._wait_port("reset", reset_host, instance.reset_port)
         log("启动 Java 后端和静态站点。")
         self._launch("java", [
-            self.package / JAVA, "-Xms128m", "-Xmx768m", "-Dfile.encoding=UTF-8", "-Duser.timezone=Asia/Shanghai",
+            self.package / JAVA, "-Xms64m", "-Xmx768m", "-XX:+UseSerialGC", "-XX:CICompilerCount=2",
+            "-Dfile.encoding=UTF-8", "-Duser.timezone=Asia/Shanghai",
             "-Dlogs.home=.", "-Dspring.redis.password=", "-jar", self.package / "jshERP.jar", f"--server.address={LOCAL}",
-            f"--server.port={self.api_port}", "--server.tomcat.basedir=tomcat", "--file.path=upload",
-            "--file.exportTmp=export",
+            f"--server.port={self.api_port}", "--server.tomcat.basedir=tomcat", "--server.tomcat.min-spare-threads=2",
+            # HikariCP 2.7.8 只设 minimumIdle 时会把连接上限也设成该值。
+            "--spring.datasource.hikari.minimum-idle=1", "--spring.datasource.hikari.maximum-pool-size=10",
+            "--spring.datasource.hikari.idle-timeout=60000", "--logging.level.com.jsh.erp.datasource.mappers=INFO",
+            "--file.path=upload", "--file.exportTmp=export",
         ], env={
             **env, "SPRING_DATASOURCE_USERNAME": "erp_training", "SPRING_DATASOURCE_PASSWORD": keys["ERP_DB_PASSWORD"],
             "SPRING_DATASOURCE_URL": f"jdbc:mysql://{LOCAL}:{self.db_port}/jsh_erp?useUnicode=true&characterEncoding=utf8"

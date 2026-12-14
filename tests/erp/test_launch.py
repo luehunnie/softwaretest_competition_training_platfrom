@@ -5,10 +5,12 @@ import subprocess
 import sys
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from platform_app.config import PROJECT_DIR, Config
+from platform_app.services import windows_erp
 from platform_app.services.runner import LocalRunner
 from platform_app.services.windows_erp import PORTS
 
@@ -66,6 +68,35 @@ def test_incomplete_windows_package_reports_missing_files(tmp_path, monkeypatch)
     assert not checks["windows_erp"]["ok"] and "mysqld.exe" in checks["windows_erp"]["detail"]
     with pytest.raises(RuntimeError, match="jshERP.jar"):
         runner.ensure_started(config.instances[0], "v03", True, print)
+
+
+def test_windows_erp_launch_keeps_performance_capacity(tmp_path, monkeypatch):
+    config = Config(data_dir=tmp_path)
+    monkeypatch.setattr(windows_erp, "WindowsJob", object)
+    monkeypatch.setattr(windows_erp, "socket", MagicMock())
+    monkeypatch.setattr(windows_erp, "credentials", Mock(return_value={
+        "ERP_DB_PASSWORD": "db", "ERP_DB_ROOT_PASSWORD": "root", "ERP_RESET_KEY": "reset",
+    }))
+    monkeypatch.setattr("pymysql.connect", MagicMock())
+    service = windows_erp.WindowsERP(config, config.instances[1], "v03")
+    commands = {}
+
+    def launch(name, command, **kwargs):
+        commands[name] = command
+        if name == "mysql-init":
+            (service.directory / "mysql").mkdir()
+
+    monkeypatch.setattr(service, "_launch", launch)
+    monkeypatch.setattr(service, "_wait_port", Mock())
+    service.start(print)
+    mysql = commands["mysql"]
+    assert commands["mysql-init"] == [*mysql, "--initialize-insecure"]
+    assert {"--innodb-buffer-pool-size=32M", "--innodb-redo-log-capacity=32M"} <= set(mysql)
+    java = commands["java"]
+    jar = java.index("-jar")
+    assert {"-Xms64m", "-Xmx768m"} <= set(java[:jar])
+    assert {"--server.tomcat.min-spare-threads=2", "--spring.datasource.hikari.minimum-idle=1",
+            "--spring.datasource.hikari.maximum-pool-size=10"} <= set(java[jar + 2:])
 
 
 @pytest.mark.skipif(sys.platform != "win32" or not (PROJECT_DIR / "windows-erp").is_dir(), reason="需要 Windows ERP 运行包")

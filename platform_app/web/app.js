@@ -10,12 +10,12 @@
     python: "自动化脚本",
     selenium: "自动化脚本",
     ddt: "自动化脚本",
-    pycharm: "Python IDE",
-    eclipse: "Java IDE",
+    pycharm: "Python 开发",
+    eclipse: "Java 开发",
     jmeter: "性能测试",
     junit: "单元测试库",
     postman: "接口测试",
-    docker: "ERP 容器底座",
+    docker: "运行 ERP",
     grading: "自动判分依赖",
     function_healthz: "功能 / 自动化 / 接口",
     function_status: "功能 / 自动化 / 接口",
@@ -39,6 +39,7 @@
     sessionSyncTimer: null,
     compareSeq: 0,
     settlingTimeout: false,
+    resetting: false,
   };
 
   function $(id) {
@@ -151,394 +152,222 @@
     document.querySelectorAll(".view-panel").forEach((el) => {
       el.classList.toggle("is-active", el.dataset.view === next);
     });
-    const idx = VIEWS.indexOf(next);
     document.querySelectorAll("[data-nav-view]").forEach((btn) => {
-      const bIdx = VIEWS.indexOf(btn.dataset.navView);
-      btn.classList.toggle("is-active", btn.dataset.navView === next);
-      btn.classList.toggle("is-done", bIdx < idx);
+      const current = btn.dataset.navView === next;
+      btn.classList.toggle("is-active", current);
+      if (current) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     });
     if (updateHash) {
       history.replaceState(null, "", `#${next}`);
+      document.querySelector("main").focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     }
-    if (next === "exam") {
-      refreshSession().catch(() => {});
-    } else if (next === "score" || next === "review") {
-      if (!state.selectedRoundDetail && state.rounds.length > 0) {
-        selectRound(state.selectedRoundId || state.rounds[0].round_id).catch(() => {});
-      }
+    if (next === "exam") refreshSession().catch((err) => showToast(err.message));
+    renderTopbar();
+  }
+
+  function renderTopbar() {
+    const status = $("topbar-status");
+    if (isSessionActive() && state.currentView !== "exam") {
+      const label = state.session.state === "paused" ? "已暂停" : "剩余";
+      status.textContent = `${label} ${formatClock(currentRemainingSeconds())}`;
+    } else {
+      status.innerHTML = R.icon("screen") + "本地训练";
     }
   }
 
-  /* ==================== Topbar & Stepper ==================== */
-  function renderTopbarAndStepper() {
-    const env = state.envStatus;
-    const sess = state.session;
-    const labelEl = $("topbar-pill-label");
-    const mainEl = $("topbar-pill-main");
-    const badgeEl = $("topbar-pill-badge");
-
-    if (sess && sess.state === "running") {
-      labelEl.textContent = "训练中";
-      mainEl.textContent = `第 ${state.rounds.length + 1} 轮 · ERP ${sess.erp_version || "--"}`;
-      badgeEl.className = "badge badge-ok";
-      badgeEl.textContent = formatClock(currentRemainingSeconds());
-    } else if (sess && sess.state === "paused") {
-      labelEl.textContent = "已暂停";
-      mainEl.textContent = `第 ${state.rounds.length + 1} 轮 · ERP ${sess.erp_version || "--"}`;
-      badgeEl.className = "badge badge-warn";
-      badgeEl.textContent = `暂停 ${formatClock(currentRemainingSeconds())}`;
-    } else if (env && env.setup_running) {
-      labelEl.textContent = "配置中";
-      mainEl.textContent = "正在初始化环境";
-      badgeEl.className = "badge badge-navy";
-      badgeEl.textContent = "执行中";
-    } else if (env && env.ready_to_start && env.prepared_version) {
-      labelEl.textContent = "已就绪";
-      mainEl.textContent = `第 ${state.rounds.length + 1} 轮 · ERP ${env.prepared_version.version_id}`;
-      badgeEl.className = "badge badge-ok";
-      badgeEl.textContent = "离线就绪";
-    } else if (state.rounds.length > 0) {
-      const latest = state.rounds[0];
-      labelEl.textContent = "已留档";
-      mainEl.textContent = `第 ${state.rounds.length} 轮 · ERP ${latest.erp_version}`;
-      badgeEl.className = "badge badge-navy";
-      badgeEl.textContent = `${R.formatScore(latest.total_score)} 分`;
-    } else {
-      labelEl.textContent = "当前状态";
-      mainEl.textContent = "待配置环境";
-      badgeEl.className = "badge badge-warn";
-      badgeEl.textContent = "待配置";
-    }
-
-    if (env && Array.isArray(env.checks) && env.checks.length > 0) {
-      const okCount = env.checks.filter((c) => c.ok).length;
-      $("step-sub-setup").textContent = `${okCount}/${env.checks.length} 项通过 · 独立 IP 同端口双机`;
-    }
-    if (isSessionActive()) {
-      $("step-sub-exam").textContent = `剩余 ${formatClock(currentRemainingSeconds())} · 11 账号 · 交卷确认`;
-    } else {
-      $("step-sub-exam").textContent = "4 小时倒计时 · 11 账号 · 交卷确认";
-    }
-    if (state.selectedRoundDetail && state.selectedRoundDetail.grade) {
-      const g = state.selectedRoundDetail.grade;
-      $("step-sub-score").textContent = `${R.formatScore(g.total_score)} 分 · ${g.grade_tier}`;
-    } else {
-      $("step-sub-score").textContent = "9 项基础分 · 额外分核验 · 7 档阶梯";
-    }
-    $("step-sub-review").textContent = state.rounds.length > 0
-      ? `${state.rounds.length} 轮记录 · 双栏文档/代码批注对照`
-      : "本地留档 · 双栏文档/代码批注对照";
-  }
-
-  /* ==================== View 1: Setup & Readiness ==================== */
   function renderSetupView() {
     const env = state.envStatus;
     const sess = state.session;
-    if (!env) return;
-
-    const manifest = sess && sess.environment_manifest ? sess.environment_manifest : null;
-    const funcInst = manifest && manifest.instances ? manifest.instances.function : null;
-    const perfInst = manifest && manifest.instances ? manifest.instances.performance : null;
-
-    if (funcInst && perfInst) {
-      $("setup-erp-port").textContent = String(funcInst.port);
-      $("opt-func-port").textContent = String(funcInst.port);
-      $("opt-perf-port").textContent = String(perfInst.port);
-      $("kv-func-label").textContent = `功能测试机复位状态（${funcInst.ip}:${funcInst.port}）`;
-      $("kv-perf-label").textContent = `性能测试机复位状态（${perfInst.ip}:${perfInst.port}）`;
-      $("setup-options-hint").textContent = `${funcInst.ip} / ${perfInst.ip} :${funcInst.port}`;
-
-      if (!state.hostInputsInitialized) {
-        $("input-func-host").value = funcInst.ip;
-        $("input-perf-host").value = perfInst.ip;
-        state.hostInputsInitialized = true;
-      }
+    const instances = sess.environment_manifest.instances;
+    if (!state.hostInputsInitialized) {
+      $("input-func-host").value = instances.function.ip;
+      $("input-perf-host").value = instances.performance.ip;
+      $("opt-func-port").textContent = instances.function.port;
+      $("opt-perf-port").textContent = instances.performance.port;
+      state.hostInputsInitialized = true;
     }
-
-    // Checks table
-    const checks = Array.isArray(env.checks) ? env.checks : [];
-    const passedCount = checks.filter((c) => c.ok).length;
-    const overallBadge = $("env-overall-badge");
-    if (env.setup_running) {
-      overallBadge.className = "badge badge-navy";
-      overallBadge.textContent = "正在配置并检测…";
-    } else if (checks.length === 0) {
-      overallBadge.className = "badge badge-muted";
-      overallBadge.textContent = "待检测";
-    } else if (passedCount === checks.length && env.ready_to_start) {
-      overallBadge.className = "badge badge-ok";
-      overallBadge.textContent = `${passedCount}/${checks.length} 项全部就绪`;
-    } else if (passedCount === checks.length) {
-      overallBadge.className = "badge badge-navy";
-      overallBadge.textContent = `${passedCount}/${checks.length} 项通过 · 待配置本轮`;
-    } else {
-      overallBadge.className = "badge badge-warn";
-      overallBadge.textContent = `${passedCount}/${checks.length} 项通过 · 待配置`;
-    }
-
-    const tbody = $("env-checks-tbody");
-    if (checks.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" class="muted-cell">${env.setup_running ? "正在执行环境配置与工具校验…" : "暂无检测结果"}</td></tr>`;
-    } else {
-      tbody.innerHTML = checks.map((item) => {
-        const cat = CHECK_CATEGORIES[item.id] || "环境检测";
-        const isPerf = item.id === "performance_healthz" || item.id === "performance_status";
-        const isErpHealth = item.id === "function_healthz" || item.id === "performance_healthz";
-        let badgeCls = item.ok ? "badge-ok" : "badge-danger";
-        let badgeTxt = item.ok ? "已就绪" : "未通过";
-        if (item.ok && isPerf) {
-          badgeCls = "badge-warn";
-          badgeTxt = isErpHealth ? "200 OK · 仅性能" : "已就绪 · 仅性能";
-        } else if (item.ok && isErpHealth) {
-          badgeTxt = "200 OK";
-        } else if (item.ok && item.id === "docker") {
-          badgeTxt = "运行中";
-        }
-        return `
-          <tr>
-            <td><strong>${R.escapeHtml(item.name)}</strong></td>
-            <td class="mono">${R.escapeHtml(item.detail)}</td>
-            <td>${R.escapeHtml(cat)}</td>
-            <td><span class="badge ${badgeCls}">${badgeTxt}</span></td>
-          </tr>`;
-      }).join("");
-    }
-
-    // Drawn ERP version banner
-    const verCodeEl = $("setup-version-code");
-    const verSubEl = $("setup-version-sub");
-    if (env.setup_running) {
-      verCodeEl.textContent = "抽取中";
-      verSubEl.textContent = "正在随机抽取本轮 ERP 版本并恢复双机初始状态…";
-    } else if (env.prepared_version) {
-      verCodeEl.textContent = env.prepared_version.version_id;
-      verSubEl.textContent = `10 套缺陷版本池轮换 · ${env.prepared_version.version_name}（第 ${state.rounds.length + 1} 轮独立快照）`;
-    } else if (isSessionActive() && sess.erp_version) {
-      verCodeEl.textContent = sess.erp_version;
-      verSubEl.textContent = `本轮训练进行中 · ERP ${sess.erp_version}`;
-    } else {
-      verCodeEl.textContent = "待抽取";
-      verSubEl.textContent = "10 套缺陷版本池轮换 · 点击「配置环境」随机抽取并初始化双机";
-    }
-
-    // Dual-machine status KV items
-    const findCheck = (id) => checks.find((c) => c.id === id);
-    const fHealth = findCheck("function_healthz");
-    const fStatus = findCheck("function_status");
-    const pHealth = findCheck("performance_healthz");
-    const pStatus = findCheck("performance_status");
-
-    const fBadge = $("kv-func-badge");
-    const fDetail = $("kv-func-detail");
-    if (fHealth && fStatus && fHealth.ok && fStatus.ok) {
-      fBadge.className = "badge badge-ok";
-      fBadge.textContent = env.prepared_version
-        ? `已复位至 ${env.prepared_version.version_id} 初始态`
-        : `运行中 (${fStatus.detail})`;
-      fDetail.textContent = `${fHealth.detail} · 健康检查正常，当前版本 ${fStatus.detail}`;
-    } else {
-      fBadge.className = "badge badge-danger";
-      fBadge.textContent = "未就绪";
-      fDetail.textContent = (fHealth && !fHealth.ok ? fHealth.detail : fStatus ? fStatus.detail : "等待配置环境启动功能测试机");
-    }
-
-    const pBadge = $("kv-perf-badge");
-    const pDetail = $("kv-perf-detail");
-    if (pHealth && pStatus && pHealth.ok && pStatus.ok) {
-      pBadge.className = "badge badge-warn";
-      pBadge.textContent = env.prepared_version
-        ? `仅用于性能测试 · 已复位 ${env.prepared_version.version_id}`
-        : `仅用于性能测试 · ${pStatus.detail}`;
-      pDetail.textContent = `${pHealth.detail} · 独立压测实例已就绪，版本 ${pStatus.detail}`;
-    } else {
-      pBadge.className = "badge badge-danger";
-      pBadge.textContent = "待复位";
-      pDetail.textContent = (pHealth && !pHealth.ok ? pHealth.detail : pStatus ? pStatus.detail : "等待配置环境启动性能测试机");
-    }
-
-    // Materials & Submission dirs
-    const matDir = env.materials_dir || (sess && sess.materials_dir);
-    const subDir = env.submission_dir || (sess && sess.submission_dir);
-    const subFiles = sess && Array.isArray(sess.submission_files) ? sess.submission_files : [];
-
-    $("kv-materials-path").textContent = matDir || "配置环境后自动刷新生成";
-    $("kv-materials-badge").className = matDir ? "badge badge-navy" : "badge badge-muted";
-    $("kv-materials-badge").textContent = matDir ? "已刷新初始素材" : "待准备";
-
-    $("kv-submission-path").textContent = subDir || "配置环境后自动清空创建";
-    $("kv-submission-badge").className = subDir ? "badge badge-ok" : "badge badge-muted";
-    $("kv-submission-badge").textContent = subDir
-      ? (subFiles.length === 0 ? "已清空 · 0 个文件" : `已有 ${subFiles.length} 个文件`)
-      : "待准备";
-
-    // Active exam return banner
     const active = isSessionActive();
-    const activeBanner = $("setup-active-banner");
-    activeBanner.hidden = !active;
-    if (active) {
-      $("setup-active-title").textContent = sess.state === "paused"
-        ? `本轮考试暂停中（ERP ${sess.erp_version || "--"}）`
-        : `本轮考试进行中（ERP ${sess.erp_version || "--"}）`;
-      $("setup-active-desc").textContent = `剩余时间 ${formatClock(currentRemainingSeconds())}，点击右侧按钮直达训练考场。`;
-    }
-
-    // Buttons & readiness note
-    $("btn-config-env").disabled = env.setup_running || active;
-    $("btn-config-env").textContent = env.setup_running ? "配置中…" : "配置环境";
-    $("btn-start-exam").disabled = !env.ready_to_start || active || env.setup_running;
-
+    const ready = env.ready_to_start && !active;
+    const running = env.setup_running;
+    const version = env.prepared_version;
+    const checks = env.checks;
+    const failed = checks.filter((item) => !item.ok);
+    const config = $("btn-config-env");
+    const start = $("btn-start-exam");
+    config.hidden = ready || active;
+    config.disabled = running || active;
+    start.hidden = start.disabled = !ready;
+    $("btn-back-to-exam").hidden = !active;
+    $("btn-view-log").hidden = !env.last_error;
+    $("setup-hint").parentElement.hidden = Boolean(env.last_error);
+    $("btn-reconfigure").hidden = !ready;
+    $("setup-fields").disabled = running || active;
+    $("btn-refresh-env").disabled = running;
+    $("setup-round").textContent = `第 ${state.rounds.length + 1} 轮训练`;
+    $("setup-version-code").hidden = !active && !ready;
+    $("setup-version-code").textContent = active ? sess.erp_version : version?.version_id || "";
+    const title = $("setup-title");
     const note = $("readiness-note");
+    const label = config.querySelector("span");
+    $("setup-hint").textContent = active ? "剩余 " + formatClock(currentRemainingSeconds()) : "开考后计时 4 小时";
     if (active) {
-      note.className = "readiness-note";
-      note.textContent = "当前训练会话尚未交卷，无法重复配置环境或开考；请返回「训练考场工作台」继续训练或交卷。";
-    } else if (env.setup_running) {
-      note.className = "readiness-note is-blocked";
-      note.textContent = "正在执行环境配置、双机复位与目录刷新，请查看左侧实时配置日志…";
+      const paused = sess.state === "paused";
+      title.textContent = paused ? "训练已暂停" : "训练正在进行";
+      note.textContent = paused ? "剩余时间已保留。回到考场，点击「继续计时」就能接着做题。" : "倒计时仍在继续。回到考场查看试题、保存答卷或交卷。";
+    } else if (running) {
+      title.textContent = "正在准备训练环境";
+      note.textContent = !checks.length ? "正在配置和检查训练工具。首次安装需要一些时间，请保持平台运行。"
+        : !checks.some(isMachineCheck) ? "正在启动两台测试机并恢复初始数据。可展开配置日志查看进度。"
+        : "正在检查测试机并准备试题和提交目录，准备好后就可以开考。";
+      label.textContent = "配置中…";
+    } else if (ready) {
+      title.textContent = "准备就绪，可以开考了";
+      note.textContent = `本轮试题为「${version.version_name}」。进入考场后，先打开试题目录阅读任务要求。`;
     } else if (env.last_error) {
-      note.className = "readiness-note is-error";
-      note.textContent = `上次配置未通过：${env.last_error}`;
-    } else if (env.ready_to_start && env.prepared_version) {
-      note.className = "readiness-note";
-      note.textContent = `环境检测通过，功能机与性能机均已复位至 ERP ${env.prepared_version.version_id}（${env.prepared_version.version_name}）初始快照，原始素材已刷新且提交目录就绪，可点击「考试开始」。`;
+      title.textContent = "配置遇到问题";
+      if (env.last_error.includes("离线启动")) {
+        note.textContent = "本机缺少离线镜像。请在高级设置中关闭离线配置后联网重试，或请老师提供镜像。";
+      } else if (env.last_error.includes("Docker") || failed.some(c => c.id === "docker")) {
+        note.textContent = "请确认已安装并启动 Docker，等它运行后再配置环境。";
+      } else if (failed.some(c => !isMachineCheck(c))) {
+        note.textContent = "请检查下方未通过的工具。在高级设置里取消「跳过工具安装」，联网后重试。";
+      } else if (failed.some(isMachineCheck)) {
+        note.textContent = "请检查两台测试机是否启动，在高级设置里核对 IP 后重试。";
+      } else {
+        note.textContent = "请查看配置日志的最后几行，按提示处理后重新配置。";
+      }
+      label.textContent = "重新配置环境";
     } else {
-      note.className = "readiness-note is-blocked";
-      const failedNames = checks.filter((c) => !c.ok).map((c) => c.name);
-      note.textContent = failedNames.length > 0
-        ? `尚有 ${failedNames.length} 项检测未通过（${failedNames.join("、")}），请先点击「配置环境」完成后再开考。`
-        : "尚未为本轮抽取 ERP 版本并准备考前目录，请先点击「配置环境」。";
+      title.textContent = state.rounds.length ? "准备下一轮训练" : "先配置训练环境";
+      note.textContent = state.rounds.length || version
+        ? "配置会重新抽题、恢复两台测试机并清空提交目录。已交卷的答卷仍可在复盘中查看。"
+        : "平台会检查工具、启动两台测试机，并为你准备试题和提交目录。";
+      label.textContent = "配置环境";
     }
 
-    // Setup logs
-    const logs = Array.isArray(env.setup_logs) ? env.setup_logs : [];
-    const logBadge = $("env-log-badge");
-    const logBox = $("env-setup-logs");
-    if (env.setup_running) {
-      logBadge.className = "badge badge-navy";
-      logBadge.textContent = "实时输出中";
-    } else if (env.last_error) {
-      logBadge.className = "badge badge-danger";
-      logBadge.textContent = "配置失败";
-    } else if (logs.length > 0) {
-      logBadge.className = "badge badge-ok";
-      logBadge.textContent = `已完成 · ${logs.length} 条日志`;
-    } else {
-      logBadge.className = "badge badge-muted";
-      logBadge.textContent = "尚未执行";
-    }
-
-    if (logs.length === 0) {
-      logBox.innerHTML = `<div class="dim-line">点击右侧「配置环境」后，将在此实时显示配置与检测日志。</div>`;
-    } else {
-      logBox.innerHTML = logs.map((line, idx) => {
-        const isErr = Boolean(env.last_error && line === env.last_error);
-        const isOk = line.includes("环境已就绪") || line.includes("已恢复");
-        const cls = isErr ? "err-line" : isOk ? "ok-line" : "";
-        return `<div class="${cls}"><span class="dim-line">[${String(idx + 1).padStart(2, "0")}]</span> ${R.escapeHtml(line)}</div>`;
-      }).join("");
-      logBox.scrollTop = logBox.scrollHeight;
-    }
+    renderChecklist(env, failed, active || (version && sess.state !== "submitted"));
+    const logs = env.setup_logs;
+    $("env-log-badge").textContent = running ? "配置中" : env.last_error ? "配置失败" : logs.length ? `${logs.length} 条记录` : "尚未配置";
+    const log = $("env-setup-logs");
+    log.innerHTML = logs.length ? logs.map(line => {
+      const cls = line === env.last_error ? "err-line" : line.includes("环境已就绪") ? "ok-line" : "";
+      return `<div class="${cls}">${R.escapeHtml(line)}</div>`;
+    }).join("") : "开始配置后，这里会显示详细进度。";
+    if (running || env.last_error) log.scrollTop = log.scrollHeight;
   }
 
-  /* ==================== View 2: Exam Workbench ==================== */
+  function isMachineCheck(item) {
+    return item.id.startsWith("function_") || item.id.startsWith("performance_");
+  }
+
+  function renderChecklist(env, failed, prepared) {
+    const checks = env.checks;
+    $("env-overall-badge").textContent = checks.length ? `${checks.length - failed.length} / ${checks.length} 项通过` : "检查中";
+    const tools = checks.filter(c => !isMachineCheck(c));
+    const groups = [
+      ["tools", "训练工具", "浏览器、开发工具和自动判分组件", tools],
+      ["screen", "功能测试机", "用于功能、自动化和接口测试", checks.filter(c => c.id.startsWith("function_"))],
+      ["speed", "性能测试机", "只用于性能测试", checks.filter(c => c.id.startsWith("performance_"))],
+      ["folder", "试题与提交目录", "本轮试题、提交模板和答卷保存位置", null],
+    ];
+    $("setup-checklist").innerHTML = groups.map(([icon, name, desc, items]) => {
+      let status = prepared ? "已就绪" : "待准备";
+      let tone = prepared ? "ok" : "muted";
+      if (items && items.length) {
+        const problems = items.filter(c => !c.ok);
+        if (!problems.length) {
+          status = "检查通过";
+          tone = "ok";
+        } else {
+          status = `${problems.length} 项未通过`;
+          tone = "warn";
+          desc = icon === "tools" ? `${problems.map(c => c.name).join("、")}。${problems.some(c => c.id === "docker") ? "请先启动 Docker。" : "请配置环境或安装缺少的工具。"}`
+            : "配置环境可启动测试机。若仍失败，请核对高级设置中的 IP。";
+        }
+      } else if (env.setup_running) {
+        status = items === tools || (tools.length && items) || checks.some(isMachineCheck) ? "准备中" : "等待中";
+      }
+      const mark = tone === "ok" ? "check" : tone === "warn" ? "warn" : "clock";
+      return `<div class="check-row">
+        <span class="tile">${R.icon(icon)}</span>
+        <div><strong>${name}</strong><p>${R.escapeHtml(desc)}</p></div>
+        <span class="status status-${tone}">${R.icon(mark)}${status}</span>
+      </div>`;
+    }).join("");
+
+    const rows = [...failed, ...checks.filter(c => c.ok)];
+    $("env-checks-tbody").innerHTML = rows.map(c => `
+      <tr>
+        <td><strong>${R.escapeHtml(c.name)}</strong></td>
+        <td>${R.escapeHtml(CHECK_CATEGORIES[c.id] || "环境检查")}</td>
+        <td class="mono">${R.escapeHtml(c.detail)}</td>
+        <td><span class="badge ${c.ok ? "badge-ok" : "badge-warn"}">${c.ok ? "通过" : "未通过"}</span></td>
+      </tr>`).join("");
+    $("kv-materials-path").textContent = env.materials_dir || "待准备";
+    $("kv-submission-path").textContent = env.submission_dir || "待准备";
+  }
+
   function renderExamView() {
     const sess = state.session;
-    if (!sess) return;
+    const manifest = sess.environment_manifest;
+    const { function: func, performance: perf } = manifest.instances;
+    const env = state.envStatus;
+    const submitted = sess.state === "submitted";
+    const available = sess.erp_version && !env.setup_running && !submitted;
+    $("exam-nodes-grid").innerHTML = [func, perf].map((node, index) => {
+      const type = index ? "performance" : "function";
+      const health = env.checks.find(c => c.id === type + "_healthz");
+      const purpose = index ? "性能测试机仅用于性能测试，请勿在这里修改业务数据。" : "在这里完成功能测试、自动化测试和接口测试。";
+      const url = R.escapeHtml(node.access_url);
+      const link = available ? `<a href="${url}" target="_blank" rel="noopener">${url} ${R.icon("external")}</a>` : url;
+      return `<div class="node">
+        <h4>${R.icon(index ? "speed" : "screen")} ${R.escapeHtml(node.name)}
+          ${health && !health.ok ? '<span class="badge badge-warn">连接未通过</span>' : ""}
+        </h4>
+        <p>${purpose}</p>
+        <div class="mono">${link}</div>
+      </div>`;
+    }).join("");
 
-    const manifest = sess.environment_manifest || {};
-    const instances = manifest.instances || {};
-    const funcInst = instances.function;
-    const perfInst = instances.performance;
-    const checks = state.envStatus && Array.isArray(state.envStatus.checks) ? state.envStatus.checks : [];
-    const findOk = (id) => {
-      const c = checks.find((x) => x.id === id);
-      return c ? c.ok : null;
-    };
-
-    if (funcInst) {
-      $("exam-erp-port").textContent = String(funcInst.port);
+    if (!$("exam-accounts-tbody").childElementCount) {
+      $("exam-password-badge").textContent = `初始密码 ${manifest.accounts[0].password}`;
+      $("exam-accounts-tbody").innerHTML = manifest.accounts.map(acc => `
+        <tr>
+          <td><strong>${R.escapeHtml(acc.username)}</strong></td>
+          <td>${R.escapeHtml(acc.role)}</td>
+          <td>${R.escapeHtml(acc.department)}</td>
+          <td class="mono">${R.escapeHtml(acc.password)}</td>
+          <td><button class="btn btn-text btn-sm" type="button" data-copy-text="${R.escapeHtml(acc.username)}">${R.icon("copy")} 复制账号</button></td>
+        </tr>`).join("");
     }
+    $("exam-reset-desc").textContent = available
+      ? `仅在测试机异常时使用。重置会覆盖所选机器上的改动，恢复到 ${sess.erp_version} 初始数据。另一台机器和提交目录不受影响。`
+      : "请先准备好本轮环境，再重置出现故障的机器。";
+    $("exam-reset-steps").innerHTML = manifest.reset_instructions.map(s => `<li>${R.escapeHtml(s)}</li>`).join("")
+      + [func, perf].map(node => `<li>${R.escapeHtml(node.name)}重置地址 <code>${R.escapeHtml(node.reset_url)}</code>，恢复后访问地址 <code>${R.escapeHtml(node.recovery_url)}</code></li>`).join("");
+    $("btn-reset-func").disabled = $("btn-reset-perf").disabled = !available || state.resetting;
 
-    // Nodes grid
-    const nodesEl = $("exam-nodes-grid");
-    const nodeCards = [];
-    if (funcInst) {
-      const fOk = findOk("function_healthz");
-      const fBadge = fOk === true
-        ? `<span class="badge badge-ok">200 OK</span>`
-        : fOk === false
-          ? `<span class="badge badge-danger">离线</span>`
-          : `<span class="badge badge-navy">主测实例</span>`;
-      nodeCards.push(`
-        <div class="node-box">
-          <div class="node-title">
-            <strong>${R.escapeHtml(funcInst.name)}（主测实例）</strong>
-            ${fBadge}
-          </div>
-          <div class="node-url">${R.escapeHtml(funcInst.access_url)}</div>
-          <p class="node-meta">IP <span class="mono">${R.escapeHtml(funcInst.ip)}</span> · 端口 <span class="mono">${R.escapeHtml(funcInst.port)}</span> · 重置口 <span class="mono">${R.escapeHtml(funcInst.reset_url)}</span>；用于${R.escapeHtml(funcInst.purpose)}。</p>
-        </div>`);
-    }
-    if (perfInst) {
-      nodeCards.push(`
-        <div class="node-box is-perf">
-          <div class="node-title">
-            <strong>${R.escapeHtml(perfInst.name)}（独立压测实例）</strong>
-            <span class="badge badge-warn">仅用于性能测试</span>
-          </div>
-          <div class="node-url">${R.escapeHtml(perfInst.access_url)}</div>
-          <p class="node-meta">IP <span class="mono">${R.escapeHtml(perfInst.ip)}</span> · 端口 <span class="mono">${R.escapeHtml(perfInst.port)}</span> · 重置口 <span class="mono">${R.escapeHtml(perfInst.reset_url)}</span>；用于${R.escapeHtml(perfInst.purpose)}。</p>
-          <div class="perf-warning-strip">⚠ ${R.escapeHtml(manifest.performance_only_notice || "性能测试机仅用于性能测试，请勿开展功能操作。")}</div>
-        </div>`);
-    }
-    nodesEl.innerHTML = nodeCards.join("");
-
-    // 11 Accounts table
-    const accounts = Array.isArray(manifest.accounts) ? manifest.accounts : [];
-    const defaultPwd = accounts[0] ? accounts[0].password : "--";
-    $("exam-password-badge").textContent = `统一初始密码：${defaultPwd}`;
-    $("exam-accounts-tbody").innerHTML = accounts.map((acc) => `
-      <tr>
-        <td class="mono"><strong>${R.escapeHtml(acc.username)}</strong></td>
-        <td>${R.escapeHtml(acc.role)}</td>
-        <td>${R.escapeHtml(acc.department)}</td>
-        <td class="mono">${R.escapeHtml(acc.password)}</td>
-        <td><button class="btn btn-outline btn-sm" type="button" data-copy-text="${R.escapeHtml(acc.username)}">复制</button></td>
-      </tr>`).join("");
-
-    // Reset instructions & buttons
-    const verLabel = sess.erp_version || (state.envStatus && state.envStatus.prepared_version && state.envStatus.prepared_version.version_id) || "";
-    $("exam-reset-desc").textContent = verLabel
-      ? `若因误操作或高并发压测导致 ERP 异常，可一键重置或按步骤恢复本轮 ${verLabel} 初始数据。`
-      : "配置环境抽取本轮 ERP 版本后，可在此一键重置功能机或性能机。";
-    const steps = Array.isArray(manifest.reset_instructions) ? manifest.reset_instructions : [];
-    const extraStep = funcInst && perfInst
-      ? `重置入口：功能机 <code>${R.escapeHtml(funcInst.reset_url)}</code>，性能机 <code>${R.escapeHtml(perfInst.reset_url)}</code>；恢复后访问地址：功能机 <code>${R.escapeHtml(funcInst.recovery_url)}</code>，性能机 <code>${R.escapeHtml(perfInst.recovery_url)}</code>。`
-      : "";
-    $("exam-reset-steps").innerHTML = steps.map((s) => `<li>${R.escapeHtml(s)}</li>`).join("")
-      + (extraStep ? `<li>${extraStep}</li>` : "");
-
-    const canReset = Boolean(verLabel) && !(state.envStatus && state.envStatus.setup_running);
-    $("btn-reset-func").disabled = !canReset;
-    $("btn-reset-perf").disabled = !canReset;
-
-    // Timer card
     renderExamClock();
+    const matDir = available && sess.materials_dir;
+    const subDir = available && sess.submission_dir;
+    const hint = submitted ? "本轮已交卷，请到复盘页查看答卷" : "配置环境后可用";
+    $("exam-materials-path").textContent = matDir || hint;
+    $("exam-submission-path").textContent = subDir || hint;
+    $("btn-copy-materials").disabled = $("btn-open-materials").disabled = !matDir;
+    $("btn-copy-submission").disabled = $("btn-open-submission").disabled = !subDir;
+    $("btn-refresh-submission-files").disabled = !subDir;
+    $("exam-submission-count-badge").hidden = !subDir;
+    $("exam-submission-files").hidden = !subDir;
+    renderSubmissionFiles(sess.submission_files);
+  }
 
-    // Directories & live submission files
-    const matDir = sess.materials_dir || (state.envStatus && state.envStatus.materials_dir) || "";
-    const subDir = sess.submission_dir || (state.envStatus && state.envStatus.submission_dir) || "";
-    $("exam-materials-path").textContent = matDir || "尚未准备目录（请先在视图 1 配置环境）";
-    $("exam-submission-path").textContent = subDir || "尚未准备目录（请先在视图 1 配置环境）";
-    $("btn-copy-materials").disabled = !matDir;
-    $("btn-open-materials").disabled = !matDir;
-    $("btn-copy-submission").disabled = !subDir;
-    $("btn-open-submission").disabled = !subDir;
-
-    const files = Array.isArray(sess.submission_files) ? sess.submission_files : [];
+  function renderSubmissionFiles(files) {
     $("exam-submission-count-badge").textContent = `${files.length} 个文件`;
     const listEl = $("exam-submission-files");
     if (files.length === 0) {
-      listEl.innerHTML = `<div class="submission-files-empty">当前提交目录为空，将测试报告、截图与源程序放入上方目录后可点击「刷新文件清单」核对。</div>`;
+      listEl.innerHTML = `<div class="submission-files-empty">目录还是空的。保存答卷后，点击「刷新清单」核对。</div>`;
     } else {
       listEl.innerHTML = files.map((f) => `
         <div class="submission-file-row">
@@ -548,16 +377,17 @@
     }
   }
 
+  function renderCountdown() {
+    const rem = currentRemainingSeconds();
+    $("exam-countdown").textContent = formatClock(rem);
+    $("timer-progress-fill").style.width = (rem / state.session.duration_seconds) * 100 + "%";
+    if (state.currentView !== "exam") renderTopbar();
+    if (state.currentView === "setup" && isSessionActive()) $("setup-hint").textContent = "剩余 " + formatClock(rem);
+  }
+
   function renderExamClock() {
     const sess = state.session;
-    if (!sess) return;
-    const rem = currentRemainingSeconds();
-    const total = Math.max(1, Number(sess.duration_seconds) || 14400);
-    const pct = Math.max(0, Math.min(100, (rem / total) * 100));
-
-    $("exam-countdown").textContent = formatClock(rem);
-    $("timer-progress-fill").style.width = `${pct.toFixed(2)}%`;
-
+    renderCountdown();
     const pill = $("timer-state-pill");
     const roundLabel = $("timer-round-label");
     const toggleBtn = $("btn-toggle-timer");
@@ -568,15 +398,15 @@
 
     if (sess.state === "running" || sess.state === "paused") {
       const paused = sess.state === "paused";
-      roundLabel.textContent = `第 ${state.rounds.length + 1} 轮剩余考试时间 · ERP ${sess.erp_version || "--"}`;
-      pill.textContent = paused ? "计时已暂停（保留剩余时间）" : "训练计时运行中";
+      roundLabel.textContent = `第 ${state.rounds.length + 1} 轮剩余时间 · ERP ${sess.erp_version || "--"}`;
+      pill.textContent = paused ? "计时已暂停" : "计时运行中";
       pill.classList.toggle("is-paused", paused);
       toggleBtn.disabled = false;
       toggleBtn.textContent = paused ? "继续计时" : "暂停计时";
       submitBtn.disabled = false;
       activeActions.hidden = false;
       idleActions.hidden = true;
-      $("timer-hint").textContent = `总时长 ${formatClock(total)} · 暂停期间锁定剩余时间；倒计时归零时自动归档提交目录并判分。`;
+      $("timer-hint").textContent = paused ? "剩余时间已保留，点击「继续计时」恢复训练。" : "时间到会自动交卷。请及时把答卷保存到提交目录。";
     } else if (sess.state === "submitted") {
       roundLabel.textContent = `本轮训练已结束 · ERP ${sess.erp_version || "--"}`;
       pill.textContent = sess.submit_reason === "timeout" ? "到期已自动交卷" : "已手动交卷";
@@ -584,7 +414,7 @@
       activeActions.hidden = true;
       idleActions.hidden = false;
       toScoreBtn.hidden = false;
-      $("timer-hint").textContent = "答卷已按本轮归档并自动判分，可查看成绩单或在视图 1 配置下一轮环境。";
+      $("timer-hint").textContent = "答卷已保存。可以查看成绩，或准备下一轮训练。";
     } else {
       roundLabel.textContent = sess.erp_version
         ? `待开考 · 已准备 ERP ${sess.erp_version}`
@@ -594,7 +424,7 @@
       activeActions.hidden = true;
       idleActions.hidden = false;
       toScoreBtn.hidden = state.rounds.length === 0;
-      $("timer-hint").textContent = "在「环境配置与开考就绪」完成检测并点击「考试开始」后启动 4 小时倒计时。";
+      $("timer-hint").textContent = "在「环境准备」页点击「开始考试」，启动 4 小时倒计时。";
     }
   }
 
@@ -615,19 +445,10 @@
     const roundNum = roundNumberFor(detail.round_id);
     const reasonLabel = detail.submit_reason === "timeout" ? "到期自动交卷" : "手动交卷";
 
-    $("score-table-title").textContent = `第 ${roundNum} 轮基础评分明细表（ERP ${grade.version_id} · ${grade.version_name || ""}）`;
-    $("score-table-sub").textContent = `沿用 2026 北京市赛 ${grade.sections.length} 项基础权重（满分 ${R.formatScore(grade.base_max_score)} 分）；缺交交付物按规则计 0 分并标红。`;
-
-    const missing = Array.isArray(grade.missing_deliverables) ? grade.missing_deliverables : [];
+    const missing = grade.missing_deliverables;
     const missBadge = $("score-missing-badge");
-    if (missing.length > 0) {
-      missBadge.className = "badge badge-danger";
-      missBadge.textContent = `${missing.length} 项缺交：${missing.join("、")}`;
-    } else {
-      missBadge.className = "badge badge-ok";
-      missBadge.textContent = "8 项交付齐全";
-    }
-
+    missBadge.className = missing.length ? "badge badge-danger" : "badge badge-ok";
+    missBadge.textContent = missing.length ? `缺交 ${missing.length} 项` : "材料齐全";
     // File parse errors banner
     const errors = grade.file_errors && typeof grade.file_errors === "object" ? Object.entries(grade.file_errors) : [];
     const errBox = $("score-file-errors");
@@ -638,60 +459,40 @@
       errBox.hidden = true;
     }
 
-    // Group annotations by section code
-    const annBySection = {};
-    for (const ann of (grade.deduction_annotations || [])) {
-      if (!annBySection[ann.section_code]) annBySection[ann.section_code] = [];
-      annBySection[ann.section_code].push(ann);
-    }
 
-    $("score-sections-tbody").innerHTML = (grade.sections || []).map((sec) => {
-      const isMissing = Boolean(sec.missing);
-      const isFull = !isMissing && sec.max_score > 0 && sec.score >= sec.max_score;
-      const rowCls = isMissing ? "row-missing" : "";
-      const statusBadge = isMissing
-        ? `<span class="badge badge-danger">缺交 · 0 分</span>`
-        : isFull
-          ? `<span class="badge badge-ok">满分</span>`
-          : `<span class="badge badge-navy">已评</span>`;
-      const secAnns = annBySection[sec.code] || [];
-      let detailHtml;
-      if (isMissing) {
-        detailHtml = `<span style="color: var(--danger-ink);">交卷快照未检出 ${R.escapeHtml(sec.title)}，按缺交规则计 0 分</span>`;
-      } else if (secAnns.length === 0) {
-        const names = (sec.criteria || []).map((c) => `${c.name} ${R.formatScore(c.score)}/${R.formatScore(c.max_score)}`).join(" · ");
-        detailHtml = `<div class="score-criteria-summary">${R.escapeHtml(names || "各项评分点全部通过")}</div>`;
-      } else {
-        const lines = secAnns.map((a) => `<div class="score-deduct-line">• ${R.escapeHtml(a.criterion_name)}（-${R.formatScore(a.deducted_points)} 分）：${R.escapeHtml(a.reason)}</div>`);
-        const fullCriteria = (sec.criteria || []).filter((c) => c.score >= c.max_score && c.max_score > 0).map((c) => c.name);
-        if (fullCriteria.length > 0) {
-          lines.unshift(`<div>已得分项：${R.escapeHtml(fullCriteria.join("、"))}</div>`);
-        }
-        detailHtml = `<div class="score-criteria-summary">${lines.join("")}</div>`;
-      }
-
-      return `
-        <tr class="${rowCls}" data-section-code="${R.escapeHtml(sec.code)}">
-          <td>${R.escapeHtml(sec.section_group)}</td>
-          <td><strong${isMissing ? ' style="color: var(--danger-ink);"' : ""}>${R.escapeHtml(sec.title)}</strong></td>
-          <td class="mono"><strong${isMissing ? ' style="color: var(--danger-ink);"' : ""}>${R.formatScore(sec.score)}</strong> / ${R.formatScore(sec.max_score)}</td>
-          <td>${statusBadge}</td>
-          <td>${detailHtml}</td>
-        </tr>`;
+    $("score-sections-tbody").innerHTML = grade.sections.map(sec => {
+      const loss = sec.max_score - sec.score;
+      const deductions = grade.deduction_annotations.filter(a => a.section_code === sec.code);
+      const status = sec.missing ? '<span class="badge badge-danger">缺交 · 0 分</span>'
+        : loss > 0 ? `<span class="badge badge-warn">扣 ${R.formatScore(loss)} 分</span>`
+        : '<span class="badge badge-ok">满分</span>';
+      const reason = sec.missing ? "未收到对应材料，请核对文件名中的题号"
+        : deductions.length ? deductions.map(a => a.criterion_name).join("、") : "查看各项得分";
+      const path = sec.deliverables[0] || deductions.find(a => a.deliverable_paths.length)?.deliverable_paths[0];
+      const details = sec.criteria.map(c => {
+        const ann = deductions.find(a => a.criterion_id === c.id);
+        return `<p><strong>${R.escapeHtml(c.name)} ${R.formatScore(c.score)} / ${R.formatScore(c.max_score)}</strong>
+          ${ann ? R.escapeHtml(ann.reason) : ""}</p>`;
+      }).join("");
+      return `<tr class="${sec.missing ? "row-missing" : loss > 0 ? "row-loss" : "row-full"}" data-section-code="${R.escapeHtml(sec.code)}">
+        <td><strong>${R.escapeHtml(sec.title)}</strong><small>${R.escapeHtml(sec.section_group)}</small></td>
+        <td><strong>${R.formatScore(sec.score)}</strong> / ${R.formatScore(sec.max_score)}</td>
+        <td>${status}</td>
+        <td><details><summary>${R.escapeHtml(reason)}</summary>${details}</details></td>
+        <td>${path ? `<button class="btn btn-text btn-sm" type="button" data-compare="${R.escapeHtml(path)}">对照答卷 ${R.icon("arrow")}</button>` : "—"}</td>
+      </tr>`;
     }).join("");
+    $("no-deductions").hidden = grade.sections.some(sec => sec.score < sec.max_score);
 
     // Certificate card
-    $("score-cert-meta").textContent = `第 ${roundNum} 轮 · ERP ${grade.version_id} · ${R.formatDateTime(detail.submitted_at)} ${reasonLabel}`;
+    $("score-cert-meta").textContent = `第 ${roundNum} 轮 · ERP ${grade.version_id} ${grade.version_name} · ${R.formatDateTime(detail.submitted_at)} ${reasonLabel}`;
     $("score-total-num").textContent = R.formatScore(grade.total_score);
     const stamp = $("score-grade-stamp");
     stamp.textContent = grade.grade_tier;
-    const isExcellent = Number(grade.total_score) >= 90;
-    stamp.classList.toggle("is-excellent", isExcellent);
     $("score-grade-tagline").textContent = grade.grade_tier_tagline || "";
 
-    $("score-base-max-label").textContent = `基础分（满分 ${R.formatScore(grade.base_max_score)}）`;
-    $("score-base-num").textContent = R.formatScore(grade.base_score);
-    $("score-extra-unit-label").textContent = `额外分（每独立缺陷 +${R.formatScore(grade.extra_bug_point)}）`;
+    $("score-base-num").textContent = `${R.formatScore(grade.base_score)} / ${R.formatScore(grade.base_max_score)}`;
+    $("score-extra-unit-label").textContent = `每确认一个参考答案外的独立缺陷，加 ${R.formatScore(grade.extra_bug_point)} 分。`;
     $("score-extra-num").textContent = R.formatScore(grade.extra_score);
 
     const deliverableSections = (grade.sections || []).filter((s) => s.code !== "PROF");
@@ -701,14 +502,13 @@
     document.querySelectorAll("#score-tier-ladder .tier-cell").forEach((cell) => {
       const hit = cell.dataset.tier === grade.grade_tier;
       cell.classList.toggle("is-current", hit);
-      cell.classList.toggle("is-excellent", hit && isExcellent);
     });
 
     // Extra defects list in View 3
     const extras = Array.isArray(grade.extra_defects) ? grade.extra_defects : [];
     const extraEl = $("score-extra-list");
     if (extras.length === 0) {
-      extraEl.innerHTML = `<div class="empty-inline">本轮暂未检出参考答案之外的候选额外缺陷。</div>`;
+      extraEl.innerHTML = `<div class="empty-inline">本轮没有需要核验的额外缺陷。</div>`;
     } else {
       extraEl.innerHTML = extras.map((defect) => {
         const meta = R.extraStatusMeta(defect);
@@ -716,9 +516,6 @@
           ? `证据：<span class="mono">${R.escapeHtml(defect.evidence.join("、"))}</span>`
           : "";
         const note = defect.verification_note ? `<p>核验备注：${R.escapeHtml(defect.verification_note)}</p>` : "";
-        const jumpBtn = defect.status === "pending_review"
-          ? `<div class="extra-actions"><button class="btn btn-teal btn-sm" type="button" data-jump-view="review">前往复盘页核验（+1 分）</button></div>`
-          : "";
         return `
           <div class="extra-item ${meta.cardClass}" data-extra-id="${R.escapeHtml(defect.id)}">
             <div class="extra-item-top">
@@ -728,7 +525,6 @@
             ${defect.actual ? `<p>现象：${R.escapeHtml(defect.actual)}</p>` : ""}
             ${ev ? `<p>${ev}</p>` : ""}
             ${note}
-            ${jumpBtn}
           </div>`;
       }).join("");
     }
@@ -753,7 +549,7 @@
       const num = state.rounds.length - idx;
       const isActive = r.round_id === state.selectedRoundId;
       return `
-        <button class="history-row ${isActive ? "is-active" : ""}" type="button" data-round-id="${R.escapeHtml(r.round_id)}">
+        <button class="history-row ${isActive ? "is-active" : ""}" type="button" aria-pressed="${isActive}" data-round-id="${R.escapeHtml(r.round_id)}">
           <span class="history-meta">
             <strong>第 ${num} 轮</strong>
             <span class="mono">${R.escapeHtml(r.erp_version)}</span>
@@ -761,7 +557,6 @@
           </span>
           <span class="history-right">
             <span class="history-score">${R.formatScore(r.total_score)} 分</span>
-            <span class="badge ${R.tierBadgeClass(r.total_score)}">${R.escapeHtml(r.grade_tier)}</span>
           </span>
         </button>`;
     }).join("");
@@ -771,14 +566,8 @@
 
     const grade = detail.grade;
     const roundNum = roundNumberFor(detail.round_id);
-    const missingText = grade.missing_deliverables && grade.missing_deliverables.length > 0
-      ? `缺交 ${grade.missing_deliverables.join("、")}`
-      : "全部交付齐全";
-    $("compare-heading").textContent = `答卷源文件与 ERP ${grade.version_id} 参考答案对照`;
-    $("review-round-summary").textContent = `第 ${roundNum} 轮 · ERP ${grade.version_id}（${grade.version_name || ""}） · ${R.formatDateTime(detail.submitted_at)} · ${R.formatScore(grade.total_score)} 分（${grade.grade_tier}） · ${missingText}`;
-
-    // 2. Original submission directory tree
-    $("tree-round-path").textContent = `rounds/${detail.round_id.slice(0, 8)}/submission/`;
+    $("compare-heading").textContent = `第 ${roundNum} 轮复盘`;
+    $("review-round-summary").textContent = `ERP ${grade.version_id} ${grade.version_name} · ${R.formatDateTime(detail.submitted_at)}`;
     const entries = R.sortTreeEntries(Array.isArray(detail.submission_files) ? detail.submission_files : []);
     const fileEntries = entries.filter((e) => e.type === "file");
     $("tree-file-count").textContent = `${fileEntries.length} 文件`;
@@ -786,12 +575,12 @@
     const treeEl = $("review-file-tree");
     const treeItems = [];
     if (entries.length === 0) {
-      treeItems.push(`<li class="empty-inline">本轮提交快照目录为空</li>`);
+      treeItems.push(`<li class="empty-inline">本轮没有提交文件</li>`);
     } else {
       for (const entry of entries) {
         const pad = 9 + entry.depth * 14;
         if (entry.type === "directory") {
-          treeItems.push(`<li><div class="tree-dir" style="padding-left:${pad}px;" title="${R.escapeHtml(entry.path)}">📁 ${R.escapeHtml(entry.name)}/</div></li>`);
+          treeItems.push(`<li><div class="tree-dir" style="padding-left:${pad}px;" title="${R.escapeHtml(entry.path)}">${R.icon('folder')} ${R.escapeHtml(entry.name)}/</div></li>`);
         } else {
           const ded = R.fileDeductionTotal(entry.path, grade);
           const sel = entry.path === state.selectedSubmissionPath ? "is-selected" : "";
@@ -810,7 +599,7 @@
     }
     for (const sec of (grade.sections || [])) {
       if (sec.missing) {
-        treeItems.push(`<li><div class="tree-item is-missing"><span>⚠ ${R.escapeHtml(sec.title)}</span><span class="badge badge-danger">缺交</span></div></li>`);
+        treeItems.push(`<li><div class="tree-item is-missing"><span>${R.icon('warn')} ${R.escapeHtml(sec.title)}</span><span class="badge badge-danger">缺交</span></div></li>`);
       }
     }
     treeEl.innerHTML = treeItems.join("");
@@ -823,7 +612,7 @@
     const revBadge = $("review-extra-badge");
     if (extras.length === 0) {
       revBadge.className = "badge badge-muted";
-      revBadge.textContent = "无候选";
+      revBadge.textContent = "无待办";
     } else if (pendingCount > 0) {
       revBadge.className = "badge badge-warn";
       revBadge.textContent = `${pendingCount} 项待核验`;
@@ -834,12 +623,12 @@
 
     const revExtraEl = $("review-extra-list");
     if (extras.length === 0) {
-      revExtraEl.innerHTML = `<div class="empty-inline">本轮未检出额外缺陷候选记录。</div>`;
+      revExtraEl.innerHTML = `<div class="empty-inline">本轮没有需要核验的额外缺陷。</div>`;
     } else {
       revExtraEl.innerHTML = extras.map((defect) => {
         const meta = R.extraStatusMeta(defect);
         const confirmBtn = defect.status !== "verified"
-          ? `<button class="btn btn-teal btn-sm" type="button" data-verify-id="${R.escapeHtml(defect.id)}" data-verify-val="true">复盘确认有效 (+1分)</button>`
+          ? `<button class="btn btn-teal btn-sm" type="button" data-verify-id="${R.escapeHtml(defect.id)}" data-verify-val="true">确认有效（+1 分）</button>`
           : "";
         const rejectBtn = defect.status !== "rejected"
           ? `<button class="btn btn-outline btn-sm" type="button" data-verify-id="${R.escapeHtml(defect.id)}" data-verify-val="false">驳回</button>`
@@ -857,13 +646,6 @@
       }).join("");
     }
 
-    // 4. Quick file tabs + reference dropdown + rerun selector
-    const tabsEl = $("compare-file-tabs");
-    tabsEl.innerHTML = fileEntries.slice(0, 10).map((f) => {
-      const sel = f.path === state.selectedSubmissionPath ? "is-selected" : "";
-      return `<button class="file-tab ${sel}" type="button" data-sub-path="${R.escapeHtml(f.path)}" title="${R.escapeHtml(f.path)}">${R.escapeHtml(f.path)}</button>`;
-    }).join("");
-
     const refSelect = $("ref-file-select");
     const refFiles = Array.isArray(detail.reference_files) ? detail.reference_files : [];
     refSelect.innerHTML = refFiles.map((f) => `<option value="${R.escapeHtml(f.path)}">${R.escapeHtml(f.path)}</option>`).join("");
@@ -879,7 +661,7 @@
     const rerunSelect = $("rerun-file-select");
     const rerunBtn = $("btn-rerun-tests");
     if (runnable.length === 0) {
-      rerunSelect.innerHTML = `<option value="">本轮答卷无 .py / .java 源程序</option>`;
+      rerunSelect.innerHTML = `<option value="">没有可重跑的 Python 或 Java 文件</option>`;
       rerunSelect.disabled = true;
       rerunBtn.disabled = true;
     } else {
@@ -908,9 +690,10 @@
     state.selectedSubmissionPath = submissionPath || null;
     state.selectedReferencePath = referencePath || null;
 
-    // Sync selected states on file tree & tabs
     document.querySelectorAll("[data-sub-path]").forEach((el) => {
-      el.classList.toggle("is-selected", el.dataset.subPath === state.selectedSubmissionPath);
+      const selected = el.dataset.subPath === state.selectedSubmissionPath;
+      el.classList.toggle("is-selected", selected);
+      el.setAttribute("aria-pressed", selected);
     });
 
     // Sync rerun selector if runnable
@@ -924,10 +707,8 @@
 
     if (!submissionPath) {
       $("pane-student-title").textContent = "本轮答卷目录为空";
-      $("pane-student-badge").className = "badge badge-muted";
-      $("pane-student-badge").textContent = "无文件";
       sScroll.classList.remove("is-code");
-      sScroll.innerHTML = `<div class="pane-empty">本轮交卷快照未包含文件，可在右侧切换查阅 ERP ${R.escapeHtml(verId)} 参考答案。</div>`;
+      sScroll.innerHTML = `<div class="pane-empty">没有收到答卷文件。你仍可切换参考文件，查看本轮参考答案。</div>`;
       $("compare-mode-badge").textContent = "参考答案预览";
       $("compare-deduct-badge").className = "badge badge-muted";
       $("compare-deduct-badge").textContent = "无对应答卷文件";
@@ -975,18 +756,8 @@
         dedBadge.textContent = "本文件无扣分";
       }
 
-      $("pane-student-title").textContent = `${sub.path}（选手答卷）`;
-      const sBadge = $("pane-student-badge");
-      if (totalDed > 0) {
-        sBadge.className = "badge badge-danger";
-        sBadge.textContent = `答卷原件 · 扣 ${R.formatScore(totalDed)} 分`;
-      } else {
-        sBadge.className = "badge badge-navy";
-        sBadge.textContent = "答卷原件";
-      }
-
-      $("pane-ref-title").textContent = `ERP ${verId} 参考答案 · ${ref.path}`;
-      $("pane-ref-badge").textContent = `版本 ${verId} 参考答案`;
+      $("pane-student-title").textContent = sub.path;
+      $("pane-ref-title").textContent = ref.path;
 
       const subSubtitle = sec
         ? `选手答卷 · ${sec.title} · 得分 ${R.formatScore(sec.score)} / ${R.formatScore(sec.max_score)}`
@@ -1005,8 +776,6 @@
     } catch (err) {
       if (seq !== state.compareSeq) return;
       $("pane-student-title").textContent = `${submissionPath}（预览失败）`;
-      $("pane-student-badge").className = "badge badge-danger";
-      $("pane-student-badge").textContent = "无法预览";
       sScroll.classList.remove("is-code");
       sScroll.innerHTML = `
         <div class="doc-sheet">
@@ -1033,7 +802,7 @@
       if (seq !== state.compareSeq) return;
       state.selectedReferencePath = ref.path;
       if ($("ref-file-select")) $("ref-file-select").value = ref.path;
-      $("pane-ref-title").textContent = `ERP ${verId} 参考答案 · ${ref.path}`;
+      $("pane-ref-title").textContent = ref.path;
       const rendered = R.renderPaneContent(ref, { side: "reference", roundId, subtitle: `ERP ${verId} 参考答案` });
       rScroll.classList.toggle("is-code", rendered.isCode);
       rScroll.innerHTML = rendered.html;
@@ -1048,7 +817,7 @@
   async function refreshEnvironment() {
     state.envStatus = await apiRequest("/api/environment/status");
     renderSetupView();
-    renderTopbarAndStepper();
+    renderTopbar();
     if (state.envStatus.setup_running) {
       startSetupPolling();
     } else {
@@ -1064,18 +833,20 @@
         const status = await apiRequest("/api/environment/status");
         state.envStatus = status;
         renderSetupView();
-        renderTopbarAndStepper();
+        renderTopbar();
         if (!status.setup_running) {
           stopSetupPolling();
           await refreshSession();
           if (status.last_error) {
-            showToast(`环境配置失败：${status.last_error}`);
+            showToast("环境配置未完成，请查看配置日志");
           } else if (status.ready_to_start && status.prepared_version) {
             showToast(`环境配置完成，已复位双机至 ERP ${status.prepared_version.version_id}`);
           }
         }
       } catch (e) {
         stopSetupPolling();
+        $("btn-refresh-env").disabled = false;
+        $("readiness-note").textContent = `无法获取进度，请重新检查。${e.message}`;
       }
     }, 350);
   }
@@ -1089,6 +860,7 @@
 
   async function refreshSession(fromTimeoutCheck) {
     const prevActive = state.wasActiveSession;
+    const previousState = state.session?.state;
     const prevRoundId = state.session ? state.session.round_id : null;
     const sess = await apiRequest("/api/session/current");
     state.session = sess;
@@ -1099,11 +871,18 @@
     const nowActive = sess.state === "running" || sess.state === "paused";
     state.wasActiveSession = nowActive;
 
-    renderExamView();
-    renderSetupView();
-    renderTopbarAndStepper();
+    if (nowActive && previousState === sess.state && prevRoundId === sess.round_id) {
+      renderCountdown();
+      renderSubmissionFiles(sess.submission_files);
+    } else {
+      renderExamView();
+      renderSetupView();
+      renderTopbar();
+    }
 
     if (prevActive && !nowActive && sess.state === "submitted") {
+      $("submit-modal").close();
+      $("reset-modal").close();
       await refreshRounds(sess.round_id || prevRoundId);
       await refreshEnvironment().catch(() => {});
       switchView("score", true);
@@ -1124,7 +903,7 @@
   async function refreshRounds(preferredRoundId) {
     const data = await apiRequest("/api/rounds");
     state.rounds = Array.isArray(data.rounds) ? data.rounds : [];
-    renderTopbarAndStepper();
+    renderTopbar();
 
     if (state.rounds.length === 0) {
       state.selectedRoundId = null;
@@ -1162,11 +941,12 @@
     state.selectedReferencePath = null;
 
     $("rerun-meta").hidden = true;
-    $("rerun-console").innerHTML = `<div class="dim-line">选择归档中的 Python 或 Java 源程序后点击「重跑核验」。</div>`;
+    $("rerun-console").textContent = "重跑后，这里会显示程序输出。";
+    $("only-deductions").checked = false;
 
     renderScoreView();
     renderReviewTopPanels();
-    renderTopbarAndStepper();
+    renderTopbar();
     await loadComparison(state.selectedSubmissionPath, null);
   }
 
@@ -1180,16 +960,20 @@
     if (funcHost) payload.function_host = funcHost;
     if (perfHost) payload.performance_host = perfHost;
 
-    $("btn-config-env").disabled = true;
+    $("btn-reconfigure").disabled = $("btn-config-env").disabled = true;
     try {
       state.envStatus = await apiRequest("/api/environment/setup", { method: "POST", body: payload });
       renderSetupView();
-      renderTopbarAndStepper();
-      showToast("已启动环境配置与双机复位…");
+      renderTopbar();
+      $("exam-reset-result").hidden = true;
       startSetupPolling();
     } catch (err) {
-      showToast(err.message);
-      await refreshEnvironment().catch(() => {});
+      renderSetupView();
+      const message = err.message.replace("字段 function_host", "功能测试机 IP").replace("字段 performance_host", "性能测试机 IP");
+      $("readiness-note").textContent = message;
+      showToast(message);
+    } finally {
+      $("btn-reconfigure").disabled = false;
     }
   }
 
@@ -1206,7 +990,7 @@
       await refreshEnvironment().catch(() => {});
       renderExamView();
       renderSetupView();
-      renderTopbarAndStepper();
+      renderTopbar();
       switchView("exam", true);
       showToast(`第 ${state.rounds.length + 1} 轮训练已开考（ERP ${sess.erp_version}），4 小时倒计时启动`);
     } catch (err) {
@@ -1229,16 +1013,19 @@
       };
       renderExamClock();
       renderSetupView();
-      renderTopbarAndStepper();
+      renderTopbar();
       showToast(sess.state === "paused" ? "计时已暂停，剩余时间已锁定" : "计时已恢复");
     } catch (err) {
       showToast(err.message);
       await refreshSession().catch(() => {});
+    } finally {
+      $("btn-toggle-timer").disabled = false;
     }
   }
 
   async function handleResetErp(target) {
     const label = target === "function" ? "功能测试机" : "性能测试机";
+    state.resetting = true;
     const box = $("exam-reset-result");
     $("btn-reset-func").disabled = true;
     $("btn-reset-perf").disabled = true;
@@ -1259,6 +1046,7 @@
       box.textContent = `重置失败：${err.message}`;
       showToast(err.message);
     } finally {
+      state.resetting = false;
       renderExamView();
     }
   }
@@ -1275,14 +1063,18 @@
   async function openSubmitModal() {
     try {
       await refreshSession();
-    } catch (e) {}
+    } catch (err) {
+      showToast("无法检查提交目录，请刷新清单后重试。" + err.message);
+      return;
+    }
     if (!isSessionActive()) return;
 
     const sess = state.session;
     const files = Array.isArray(sess.submission_files) ? sess.submission_files : [];
     const foundCodes = new Set();
     for (const f of files) {
-      const upper = String(f.path || "").toUpperCase();
+      const upper = f.path.split("/").pop().toUpperCase();
+      if (!/\.(DOCX?|XLSX?|MD|CSV|TXT)$/.test(upper) || /^(~\$|\._)/.test(upper)) continue;
       for (const code of EXPECTED_DELIVERABLES) {
         if (new RegExp(`(^|[^A-Z0-9])${code}([^A-Z0-9]|$)`).test(upper)) {
           foundCodes.add(code);
@@ -1294,24 +1086,24 @@
     $("modal-round-badge").textContent = `第 ${state.rounds.length + 1} 轮 · ERP ${sess.erp_version || "--"}`;
     $("modal-submission-dir").textContent = sess.submission_dir || "--";
 
-    if (files.length === 0) {
-      $("modal-checklist").innerHTML = `<strong>当前目录预检提示：</strong>提交目录目前为 <strong>0 个文件</strong>，直接交卷全部缺交项将记 0 分。确认要交卷吗？`;
-    } else if (missingCodes.length > 0) {
-      $("modal-checklist").innerHTML = `<strong>当前目录预检提示：</strong>已检测到 <strong>${files.length} 个文件</strong>（命中 ${foundCodes.size} 项交付）；<strong>尚未检测到 ${R.escapeHtml(missingCodes.join("、"))}</strong>，直接交卷缺交项将计 0 分并标红。`;
-    } else {
-      $("modal-checklist").innerHTML = `<strong>当前目录预检提示：</strong>已检测到 <strong>${files.length} 个文件</strong>，8 项主要交付编号均有文件对应，可确认交卷并自动判分。`;
-    }
-
+    const checklist = $("modal-checklist");
+    checklist.classList.toggle("warning", missingCodes.length > 0);
+    checklist.textContent = !files.length ? "提交目录还是空的。现在交卷，缺交的材料将记 0 分。"
+      : missingCodes.length ? `共 ${files.length} 个文件。文档和表格的文件名中未找到 ${missingCodes.join("、")}。请核对材料，缺交项记 0 分。`
+      : `共 ${files.length} 个文件，已找到 8 个题号。这里只检查文件名，请确认材料、源码和截图都已保存。`;
+    $("submit-error").textContent = "";
     $("submit-modal").classList.add("is-open");
+    $("submit-modal").showModal();
   }
 
   async function handleConfirmSubmit() {
     const btn = $("btn-confirm-submit");
     btn.disabled = true;
-    btn.textContent = "归档与判分中…";
+    $("btn-cancel-submit").disabled = true;
+    btn.textContent = "正在判分…";
     try {
       const submitted = await apiRequest("/api/session/submit", { method: "POST", body: { confirmed: true } });
-      $("submit-modal").classList.remove("is-open");
+      $("submit-modal").close();
       state.session = submitted;
       state.wasActiveSession = false;
       state.timerAnchor = { remainingSeconds: 0, syncedAtMs: Date.now() };
@@ -1321,9 +1113,9 @@
       switchView("score", true);
       showToast(`答卷已归档并自动判分：总分 ${R.formatScore(submitted.grade.total_score)} 分（${submitted.grade.grade_tier}）`);
     } catch (err) {
-      showToast(err.message);
+      $("submit-error").textContent = err.message;
     } finally {
-      btn.disabled = false;
+      $("btn-cancel-submit").disabled = btn.disabled = false;
       btn.textContent = "确认交卷并判分";
     }
   }
@@ -1346,7 +1138,7 @@
       }
       renderScoreView();
       renderReviewTopPanels();
-      renderTopbarAndStepper();
+      renderTopbar();
       showToast(verified
         ? `复盘核验已确认：总分更新为 ${R.formatScore(updatedGrade.total_score)} 分（${updatedGrade.grade_tier}）`
         : `已驳回该候选缺陷：总分更新为 ${R.formatScore(updatedGrade.total_score)} 分（${updatedGrade.grade_tier}）`);
@@ -1367,20 +1159,21 @@
     btn.disabled = true;
     btn.textContent = "重跑中…";
     metaEl.hidden = true;
-    consoleEl.innerHTML = `<div class="dim-line">正在沙箱快照中执行 ${R.escapeHtml(path)} …</div>`;
+    consoleEl.innerHTML = `<div class="dim-line">正在运行交卷时保存的 ${R.escapeHtml(path)} …</div>`;
 
     try {
       const res = await apiRequest(`/api/rounds/${encodeURIComponent(roundId)}/rerun`, {
         method: "POST",
         body: { path, kind: "auto" },
       });
+      if (state.selectedRoundId !== roundId) return;
       const ok = res.exit_code === 0;
       const cmdStr = Array.isArray(res.command) ? res.command.join(" ") : String(res.command || "");
       metaEl.hidden = false;
       metaEl.innerHTML = `
         <span class="badge ${ok ? "badge-ok" : "badge-danger"}">退出码 ${R.escapeHtml(res.exit_code)}</span>
         <span class="badge badge-muted">耗时 ${R.escapeHtml(res.duration_ms)} ms</span>
-        <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">${R.escapeHtml(path)}</span>`;
+        <span class="mono">${R.escapeHtml(path)}</span>`;
 
       const chunks = [`<div class="dim-line">$ ${R.escapeHtml(cmdStr)}</div>`];
       if (res.stdout) {
@@ -1395,12 +1188,13 @@
       consoleEl.innerHTML = chunks.join("");
       showToast(ok ? `重跑核验通过（${res.duration_ms} ms）` : `重跑结束，退出码 ${res.exit_code}`);
     } catch (err) {
+      if (state.selectedRoundId !== roundId) return;
       metaEl.hidden = false;
       metaEl.innerHTML = `<span class="badge badge-danger">执行失败</span>`;
       consoleEl.innerHTML = `<div class="err-line">${R.escapeHtml(err.message)}</div>`;
       showToast(err.message);
     } finally {
-      btn.disabled = false;
+      btn.disabled = $("rerun-file-select").disabled;
       btn.textContent = "重跑核验";
     }
   }
@@ -1431,8 +1225,18 @@
     // Global delegated clicks for dynamic elements
     document.addEventListener("click", (ev) => {
       const jumpBtn = ev.target.closest("[data-jump-view]");
-      if (jumpBtn) {
-        switchView(jumpBtn.dataset.jumpView, true);
+      if (jumpBtn) switchView(jumpBtn.dataset.jumpView, true);
+
+      const compare = ev.target.closest("[data-compare]");
+      if (compare) {
+        switchView("review", true);
+        loadComparison(compare.dataset.compare, null);
+      }
+      const target = ev.target.closest("[data-target]");
+      if (target || compare) {
+        const section = $(compare ? "comparison" : target.dataset.target);
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: "nearest", inline: "start" });
         return;
       }
 
@@ -1458,6 +1262,7 @@
         const path = subBtn.dataset.subPath;
         if (path) {
           loadComparison(path, null);
+          if (window.matchMedia("(max-width: 960px)").matches) $("comparison").scrollIntoView();
         }
         return;
       }
@@ -1469,13 +1274,37 @@
       }
     });
 
-    $("btn-refresh-env").addEventListener("click", () => {
-      Promise.all([refreshEnvironment(), refreshSession()]).then(
-        () => showToast("已刷新本地环境检测状态"),
-        (e) => showToast(e.message)
-      );
+    $("btn-refresh-env").addEventListener("click", async () => {
+      if (!state.session) return location.reload();
+      const refresh = $("btn-refresh-env");
+      refresh.disabled = true;
+      refresh.lastChild.textContent = " 检查中…";
+      try {
+        await Promise.all([refreshEnvironment(), refreshSession()]);
+        showToast("已更新环境检查结果");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        refresh.lastChild.textContent = " 重新检查";
+        refresh.disabled = state.envStatus.setup_running;
+      }
     });
     $("btn-config-env").addEventListener("click", handleSetupEnv);
+    $("btn-reconfigure").addEventListener("click", handleSetupEnv);
+    $("btn-view-log").addEventListener("click", () => {
+      $("env-log-card").open = true;
+      $("env-setup-logs").focus();
+    });
+    $("env-log-card").addEventListener("toggle", () => {
+      const log = $("env-setup-logs");
+      log.scrollTop = log.scrollHeight;
+    });
+    $("setup-fields").addEventListener("change", () => {
+      const modes = [];
+      if ($("input-offline").checked) modes.push("离线配置");
+      if ($("input-skip-tools").checked) modes.push("跳过安装");
+      $("setup-options-hint").textContent = modes.join("、") || "测试机 IP、离线模式";
+    });
     $("btn-start-exam").addEventListener("click", handleStartExam);
     $("btn-back-to-exam").addEventListener("click", () => switchView("exam", true));
 
@@ -1483,8 +1312,19 @@
     $("btn-open-submit").addEventListener("click", openSubmitModal);
     $("btn-exam-to-setup").addEventListener("click", () => switchView("setup", true));
     $("btn-exam-to-score").addEventListener("click", () => switchView("score", true));
-    $("btn-reset-func").addEventListener("click", () => handleResetErp("function"));
-    $("btn-reset-perf").addEventListener("click", () => handleResetErp("performance"));
+    const reset = $("reset-modal");
+    for (const [id, target] of [["btn-reset-func", "function"], ["btn-reset-perf", "performance"]]) {
+      $(id).addEventListener("click", () => {
+        $("reset-title").textContent = $(id).textContent + "？";
+        reset.dataset.machine = target;
+        reset.showModal();
+      });
+    }
+    $("btn-cancel-reset").addEventListener("click", () => reset.close());
+    $("btn-confirm-reset").addEventListener("click", () => {
+      reset.close();
+      handleResetErp(reset.dataset.machine);
+    });
 
     $("btn-copy-materials").addEventListener("click", () => {
       const p = (state.session && state.session.materials_dir) || (state.envStatus && state.envStatus.materials_dir);
@@ -1501,7 +1341,6 @@
     });
 
     $("btn-score-to-review").addEventListener("click", () => switchView("review", true));
-    $("btn-jump-review-extra").addEventListener("click", () => switchView("review", true));
 
     $("ref-file-select").addEventListener("change", (ev) => {
       loadComparison(state.selectedSubmissionPath, ev.target.value);
@@ -1510,19 +1349,10 @@
     $("btn-rerun-tests").addEventListener("click", handleRerunProgram);
 
     const modal = $("submit-modal");
-    $("btn-cancel-submit").addEventListener("click", () => {
-      modal.classList.remove("is-open");
-      showToast("已取消交卷，可继续训练");
-    });
-    modal.addEventListener("click", (ev) => {
-      if (ev.target === modal) {
-        modal.classList.remove("is-open");
-      }
-    });
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && modal.classList.contains("is-open")) {
-        modal.classList.remove("is-open");
-      }
+    $("btn-cancel-submit").addEventListener("click", () => modal.close());
+    modal.addEventListener("close", () => modal.classList.remove("is-open"));
+    modal.addEventListener("cancel", (ev) => {
+      if ($("btn-confirm-submit").disabled) ev.preventDefault();
     });
     $("btn-confirm-submit").addEventListener("click", handleConfirmSubmit);
 
@@ -1563,7 +1393,7 @@
 
       renderSetupView();
       renderExamView();
-      renderTopbarAndStepper();
+      renderTopbar();
 
       if (env.setup_running) {
         startSetupPolling();
@@ -1585,14 +1415,14 @@
         switchView("setup", false);
       }
     } catch (err) {
-      showToast(`初始化加载失败：${err.message}`);
+      $("setup-title").textContent = "暂时无法加载训练环境";
+      $("readiness-note").textContent = "请确认训练平台正在运行，然后刷新页面。" + err.message;
     }
 
     // 1s local countdown tick (drift-free via timerAnchor)
     setInterval(() => {
       if (state.session && state.session.state === "running") {
-        renderExamClock();
-        renderTopbarAndStepper();
+        renderCountdown();
         if (currentRemainingSeconds() === 0 && !state.settlingTimeout) {
           state.settlingTimeout = true;
           refreshSession(true).catch(() => { state.settlingTimeout = false; });

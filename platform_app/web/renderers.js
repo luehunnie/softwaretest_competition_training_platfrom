@@ -35,44 +35,37 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
-  function tierBadgeClass(score) {
-    const num = Number(score);
-    if (!Number.isFinite(num)) return "badge-muted";
-    if (num < 30) return "badge-warn";
-    if (num < 90) return "badge-navy";
-    return "badge-ok";
-  }
-
   function fileExtension(path) {
     const idx = String(path || "").lastIndexOf(".");
     return idx >= 0 ? String(path).slice(idx).toLowerCase() : "";
   }
 
+  function icon(name) {
+    return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  }
+
   function fileIcon(path) {
     const ext = fileExtension(path);
-    if ([".doc", ".docx", ".md", ".txt"].includes(ext)) return "📄";
-    if ([".xls", ".xlsx", ".csv"].includes(ext)) return "📊";
-    if (ext === ".py") return "🐍";
-    if (ext === ".java") return "☕";
-    if ([".png", ".jpg", ".jpeg", ".bmp", ".webp", ".svg"].includes(ext)) return "🖼";
-    if ([".json", ".jmx", ".c", ".jtl", ".xml"].includes(ext)) return "⚙";
-    return "📎";
+    if ([".xls", ".xlsx", ".csv"].includes(ext)) return icon("table");
+    if ([".png", ".jpg", ".jpeg", ".bmp", ".webp", ".svg"].includes(ext)) return icon("image");
+    if ([".py", ".java", ".json", ".jmx", ".c", ".jtl", ".xml"].includes(ext)) return icon("code");
+    return icon("file");
   }
 
   function viewKindLabel(viewKind, path) {
     const ext = fileExtension(path);
-    if (viewKind === "document") return "Word / 文档左右对照";
-    if (viewKind === "spreadsheet") return "表格文档左右对照";
-    if (viewKind === "image") return "图片证据左右对照";
+    if (viewKind === "document") return "文档对照";
+    if (viewKind === "spreadsheet") return "表格对照";
+    if (viewKind === "image") return "图片对照";
     if (viewKind === "code") {
-      if (ext === ".py") return "Python 代码左右对照";
-      if (ext === ".java") return "Java 代码左右对照";
-      if (ext === ".json") return "JSON 数据 / 接口对照";
+      if (ext === ".py") return "Python 代码对照";
+      if (ext === ".java") return "Java 代码对照";
+      if (ext === ".json") return "接口对照";
       if (ext === ".jmx") return "JMeter 脚本对照";
       if (ext === ".c") return "LoadRunner C 脚本对照";
-      return "源代码左右对照";
+      return "源代码对照";
     }
-    return "文本左右对照";
+    return "文本对照";
   }
 
   // Single-pass offline syntax highlighter: tokenizes raw source before HTML escaping.
@@ -337,8 +330,8 @@
     formatScore,
     formatBytes,
     formatDateTime,
-    tierBadgeClass,
     fileExtension,
+    icon,
     fileIcon,
     viewKindLabel,
     renderPaneContent,

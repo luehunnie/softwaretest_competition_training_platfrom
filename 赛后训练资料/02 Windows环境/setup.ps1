@@ -71,7 +71,7 @@ function Install-Chrome {
     if (Get-Command chrome.exe -CommandType Application -ErrorAction SilentlyContinue) {
         return
     }
-    foreach ($root in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432, $env:LOCALAPPDATA) {
+    foreach ($root in $env:ProgramFiles, $env:LOCALAPPDATA) {
         if (Test-Path -LiteralPath "$root\Google\Chrome\Application\chrome.exe" -PathType Leaf) {
             return
         }

@@ -1,9 +1,16 @@
+import json
 import os
 import shutil
 import subprocess
+import sys
+from http.client import HTTPConnection
 from pathlib import Path
 
 import pytest
+
+from platform_app.config import PROJECT_DIR, Config
+from platform_app.services.runner import LocalRunner
+from platform_app.services.windows_erp import PORTS
 
 
 DEPLOYMENT = Path(__file__).resolve().parents[2] / "赛后训练资料" / "03 ERP部署"
@@ -46,3 +53,46 @@ def test_compose_configuration():
     env = {**os.environ, 'ERP_DB_PASSWORD': 'compose-test', 'ERP_DB_ROOT_PASSWORD': 'compose-test',
            'ERP_RESET_KEY': 'compose-test'}
     subprocess.run(['docker', 'compose', 'config', '--quiet'], cwd=DEPLOYMENT, env=env, check=True)
+
+
+def test_incomplete_windows_package_reports_missing_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    config = Config(project_dir=tmp_path)
+    assert not LocalRunner(config).native
+    (tmp_path / "windows-erp").mkdir()
+    runner = LocalRunner(config)
+    checks = {item["id"]: item for item in runner.check_tools()}
+    assert "docker" not in checks
+    assert not checks["windows_erp"]["ok"] and "mysqld.exe" in checks["windows_erp"]["detail"]
+    with pytest.raises(RuntimeError, match="jshERP.jar"):
+        runner.ensure_started(config.instances[0], "v03", True, print)
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not (PROJECT_DIR / "windows-erp").is_dir(), reason="需要 Windows ERP 运行包")
+def test_windows_erp_instances(tmp_path):
+    import redis
+
+    config = Config(data_dir=tmp_path / "训练 数据")
+    runner = LocalRunner(config)
+    function, performance = config.instances
+    assert runner.native
+    try:
+        for instance in config.instances:
+            runner.ensure_started(instance, "v03", True, print)
+            assert all(item["ok"] for item in runner.check_erp(instance, "v03"))
+        runner.reset(function, "v05")
+        for instance, version in ((function, "v05"), (performance, "v03")):
+            assert all(item["ok"] for item in runner.check_erp(instance, version))
+            with redis.Redis(host="127.0.0.1", port=PORTS[instance.target][1]) as cache:
+                cache.hset("test-session", "userId", "63")
+            connection = HTTPConnection(instance.host, instance.port, timeout=5)
+            connection.request("GET", "/")
+            assert b"<html" in connection.getresponse().read()
+            connection.request("GET", "/jshERP-boot/platformConfig/trainingVersion",
+                               headers={"X-Access-Token": "test-session"})
+            assert json.loads(connection.getresponse().read())["version_id"] == version
+            connection.close()
+        processes = [proc for service in runner.services.values() for proc in service.processes.values()]
+    finally:
+        runner.close()
+    assert all(process.poll() is not None for process in processes)

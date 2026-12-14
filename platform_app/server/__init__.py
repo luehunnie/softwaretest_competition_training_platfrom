@@ -213,6 +213,7 @@ class PlatformServer(ThreadingHTTPServer):
         if self.server_port == 80:
             self.authorities.update(authority.removesuffix(":80") for authority in tuple(self.authorities))
         self.sessions = Sessions(config, storage, self.environment, clock)
+        self.environment.resume()
 
     @property
     def url(self):
@@ -221,4 +222,5 @@ class PlatformServer(ThreadingHTTPServer):
     def server_close(self):
         if self.sessions:
             self.sessions.close()
+        self.environment.runner.close()
         super().server_close()

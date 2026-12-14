@@ -16,6 +16,7 @@
     junit: "单元测试库",
     postman: "接口测试",
     docker: "运行 ERP",
+    windows_erp: "运行 ERP",
     grading: "自动判分依赖",
     function_healthz: "功能 / 自动化 / 接口",
     function_status: "功能 / 自动化 / 接口",
@@ -227,7 +228,9 @@
       note.textContent = `本轮试题为「${version.version_name}」。进入考场后，先打开试题目录阅读任务要求。`;
     } else if (env.last_error) {
       title.textContent = "配置遇到问题";
-      if (env.last_error.includes("离线启动")) {
+      if (checks.some(c => c.id === "windows_erp")) {
+        note.textContent = env.last_error;
+      } else if (env.last_error.includes("离线启动")) {
         note.textContent = "本机缺少离线镜像。请在高级设置中关闭离线配置后联网重试，或请老师提供镜像。";
       } else if (env.last_error.includes("Docker") || failed.some(c => c.id === "docker")) {
         note.textContent = "请确认已安装并启动 Docker，等它运行后再配置环境。";

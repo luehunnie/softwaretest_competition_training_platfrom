@@ -1,13 +1,13 @@
-:80 {
+:{$ERP_WEB_PORT:80} {
     handle /healthz {
         rewrite * /jshERP-boot/platformConfig/getPlatform/checkcodeFlag
-        reverse_proxy api:9999
+        reverse_proxy {$ERP_API:api:9999}
     }
     handle /jshERP-boot/* {
-        reverse_proxy api:9999
+        reverse_proxy {$ERP_API:api:9999}
     }
     handle {
-        root * /srv
+        root * "{$ERP_WEB_ROOT:/srv}"
         try_files {path} /index.html
         file_server
     }

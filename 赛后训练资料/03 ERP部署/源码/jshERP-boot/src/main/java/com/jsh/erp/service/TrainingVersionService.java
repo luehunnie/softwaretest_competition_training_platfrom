@@ -20,11 +20,14 @@ public class TrainingVersionService {
     @Value("${erp.training.version:v01}")
     private String startupVersion;
 
+    @Value("${erp.versions.dir:/opt/erp_versions}")
+    private String versionsDir;
+
     public JSONObject current() throws IOException {
         String version = jdbcTemplate.queryForObject(
                 "SELECT COALESCE((SELECT active_version FROM erp_training_state WHERE id = 1), ?)",
                 String.class, startupVersion);
-        byte[] manifest = Files.readAllBytes(Paths.get("/opt/erp_versions", version, "manifest.json"));
+        byte[] manifest = Files.readAllBytes(Paths.get(versionsDir, version, "manifest.json"));
         return JSON.parseObject(new String(manifest, StandardCharsets.UTF_8));
     }
 }

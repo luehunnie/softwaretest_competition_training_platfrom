@@ -67,6 +67,35 @@ function Get-LocalInstaller([string]$File) {
     }
 }
 
+function Install-Chrome {
+    if (Get-Command chrome.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        return
+    }
+    foreach ($root in $env:ProgramFiles, $env:LOCALAPPDATA) {
+        if (Test-Path -LiteralPath "$root\Google\Chrome\Application\chrome.exe" -PathType Leaf) {
+            return
+        }
+    }
+
+    $installerPath = Get-LocalInstaller 'Chrome.msi'
+    if (-not $installerPath) {
+        $installerPath = Join-Path $cache 'Chrome.msi'
+        Write-Host '下载 Chrome.msi'
+        Invoke-WebRequest -Uri 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi' `
+            -UseBasicParsing -OutFile $installerPath
+    }
+
+    $signature = Get-AuthenticodeSignature -LiteralPath $installerPath
+    if ($signature.Status -ne 'Valid') {
+        throw "$installerPath 的 Authenticode 签名无效（$($signature.Status)）。"
+    }
+    $publisher = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+    if ($publisher -cne 'Google LLC') {
+        throw "$installerPath 的发布者应为 Google LLC，实际为 $publisher。"
+    }
+    Start-Installer $installerPath
+}
+
 function Install-Tool([string]$Id, [string]$File) {
     $installerPath = Get-LocalInstaller $File
     if ($installerPath) {
@@ -192,7 +221,7 @@ if ($PlatformOnly) {
 $tools = Join-Path $runtime 'tools'
 $libraries = Join-Path $runtime 'junit'
 New-Item -ItemType Directory -Force -Path $tools, $libraries | Out-Null
-Install-Tool 'Google.Chrome' 'Chrome.msi'
+Install-Chrome
 Install-Tool 'EclipseAdoptium.Temurin.21.JDK' 'Temurin21.msi'
 Install-Tool 'JetBrains.PyCharm' 'PyCharm.exe'
 Install-Tool 'Postman.Postman' 'Postman.exe'

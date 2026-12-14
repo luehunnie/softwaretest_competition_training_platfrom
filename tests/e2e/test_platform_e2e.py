@@ -302,9 +302,13 @@ def test_full_training_workflow_setup_exam_score_review_and_rerun(platform_env, 
         }
         assert (materials / "提交模板/XX-A4-Bug清单.xls").is_file()
 
-        # One-click ERP reset
+        # Reset only after confirming which machine will lose its changes
         func_srv.rows.append("压测脏数据")
+        browser.click("#exam-recovery > summary")
         browser.click("#btn-reset-func")
+        assert browser.eval("document.querySelector('#reset-modal').open && document.activeElement.id === 'btn-cancel-reset'")
+        assert "压测脏数据" in func_srv.rows
+        browser.click("#btn-confirm-reset")
         browser.wait_for("document.getElementById('exam-reset-result').textContent.includes('恢复后访问地址')")
         assert func_srv.rows == [f"初始单据 {drawn_ver}"]
 
@@ -349,7 +353,8 @@ def test_full_training_workflow_setup_exam_score_review_and_rerun(platform_env, 
         # Submit modal: cancel first -> continues training; confirm second -> View 3
         browser.click("#btn-open-submit")
         browser.wait_for("document.getElementById('submit-modal').classList.contains('is-open')")
-        assert "A13" in browser.eval("document.getElementById('modal-checklist').textContent")
+        checklist = browser.eval("document.getElementById('modal-checklist').textContent")
+        assert "A13" in checklist and "A7" in checklist  # Python 源码不算 A7 报告
         browser.click("#btn-cancel-submit")
         browser.wait_for("!document.getElementById('submit-modal').classList.contains('is-open')")
         assert browser.eval("document.querySelector('.view-panel.is-active').dataset.view") == "exam"
@@ -383,6 +388,11 @@ def test_full_training_workflow_setup_exam_score_review_and_rerun(platform_env, 
         assert score_info["activeTierName"] == score_info["gradeTier"]
         assert score_info["tagline"] != ""
         assert "待核验" in score_info["extraText"]
+
+        browser.click("[data-section-code='A4'] [data-compare]")
+        browser.wait_for("document.querySelector('#pane-student-title').textContent.includes('08-A4-Bug清单.csv')")
+        assert browser.eval("document.querySelector('.view-panel.is-active').dataset.view") == "review"
+        browser.click("[data-nav-view='score']")
 
         # Switch to View 4: history list, nested tree, strictly 1:1 parallel dual panes
         browser.click("[data-nav-view='review']")
@@ -514,6 +524,9 @@ def test_extra_defect_tier_transition_89_to_90_and_100_to_101(platform_env, brow
         browser.click("#btn-confirm-submit")
         browser.wait_for("document.querySelector('.view-panel.is-active').dataset.view === 'score'")
         assert browser.eval("document.getElementById('score-total-num').textContent.trim()") == "100"
+        browser.click("#only-deductions")
+        assert browser.eval("document.querySelector('#no-deductions').offsetHeight > 0")
+        assert browser.eval("document.querySelector('#score-sections-tbody').offsetHeight") == 0
         assert browser.eval("document.getElementById('score-grade-stamp').textContent.trim()") == "测试界扫地僧"
 
         browser.click("[data-nav-view='review']")

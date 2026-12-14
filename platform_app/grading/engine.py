@@ -1,7 +1,9 @@
 import re
 import struct
+from collections import defaultdict
 from copy import deepcopy
 from fnmatch import fnmatchcase
+from functools import cache
 from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree.ElementTree import ParseError
@@ -16,10 +18,10 @@ from .artifacts import (
 )
 from .criteria import case_coverage, case_structure, report_content, semantic_score, template_coverage, terminology
 from .defects import collect_defects, score_bug_coverage
-from .evidence import evidence_artifacts, report_references
+from .evidence import evidence_artifacts, report_references, usable_evidence
 from .parsers import DOCUMENT_EXTENSIONS, parse_document
 from .records import extract_records
-from .semantic import concept_hits, folded
+from .semantic import canonical, folded
 
 _SECTION_CODE = re.compile(r"(?<![a-z0-9])a(?:11|13|[234579])(?![a-z0-9])")
 _FORMAT_ERRORS = (
@@ -39,9 +41,17 @@ class Submission:
         self.documents = {section["code"]: [] for section in sections}
         self.deliverables = {section["code"]: [] for section in sections}
         self.jtl = {}
-        for path in self.files:
-            if path.suffix.lower() in DOCUMENT_EXTENSIONS and (code := _deliverable_section(path, self.files[path], sections)):
-                self.deliverables[code].append(self.files[path])
+        self.usable_evidence = cache(usable_evidence)
+        self.by_name = defaultdict(list)
+        self.by_relative = defaultdict(list)
+        self.by_extension = defaultdict(list)
+        for path, relative in self.files.items():
+            suffix = path.suffix.lower()
+            self.by_name[folded(path.name)].append(path)
+            self.by_relative[folded(relative)].append(path)
+            self.by_extension[suffix].append(path)
+            if suffix in DOCUMENT_EXTENSIONS and (code := _deliverable_section(path, relative, sections)):
+                self.deliverables[code].append(relative)
                 document = self.parse(path, parse_document)
                 if document is not None:
                     self.documents[code].append(document)
@@ -52,9 +62,6 @@ class Submission:
         except _FORMAT_ERRORS as exc:
             self.errors[self.files[path]] = str(exc)
             return None
-
-    def by_extension(self, suffix):
-        return [path for path in self.files if path.suffix.lower() == suffix]
 
     def jtl_metrics(self, path):
         if path not in self.jtl:
@@ -71,12 +78,13 @@ def deliverable_codes(name):
 
 def _deliverable_section(path, relative, sections):
     name = folded(path.name)
+    relative = folded(relative)
     codes = set(deliverable_codes(path.name))
     matches = [
         (section["code"] in codes, len(re.sub(r"[*?\[\]]", "", pattern)), section["code"])
         for section in sections if not codes or section["code"] in codes
         for pattern in section["deliverable_patterns"]
-        if fnmatchcase(name, folded(pattern)) or fnmatchcase(folded(relative), folded(pattern))
+        if fnmatchcase(name, folded(pattern)) or fnmatchcase(relative, folded(pattern))
     ]
     return max(matches)[-1] if matches else None
 
@@ -118,7 +126,7 @@ def apply_extra_defect_verification(grade_result: dict, defect_id: str, verified
 
 def _script_artifact(submission, criterion, specs):
     language = criterion["language"]
-    paths = submission.by_extension(SCRIPT_EXTENSIONS[language])
+    paths = submission.by_extension[SCRIPT_EXTENSIONS[language]]
     files = submission.files
     checks = criterion["required_checks"]
     minimum = criterion["min_tasks"]
@@ -170,6 +178,7 @@ def _script_artifact(submission, criterion, specs):
             + " ".join(request["assertions"])
             for request in spec["requests"] if request["id"] in covered
         )
+        facts = canonical(facts)
         checked = [check["id"] for check in checks if semantic_score(facts, check)[0]]
         count = len(covered)
         ratio = min(count / minimum, 1)
@@ -179,7 +188,7 @@ def _script_artifact(submission, criterion, specs):
 
 
 def _evidence_artifact(submission, code, criterion, text, performance):
-    paths, embedded = evidence_artifacts(code, criterion, submission.documents[code], submission.files, submission.root)
+    paths, embedded = evidence_artifacts(code, criterion, submission)
     metrics = {}
     accepted = {path for path in paths if path.suffix.lower() != ".jtl"}
     performance_path = performance["request_path"].lower()
@@ -221,7 +230,7 @@ def _professionalism(submission, kind):
             "missing_fields": {code: fields for code, (_, _, fields) in matches.items()},
         }
     found, missing = report_references(
-        (doc for documents in delivered.values() for doc in documents), submission.files, submission.root
+        (doc for documents in delivered.values() for doc in documents), submission
     )
     return (len(found) / (len(found) + len(missing)) if found else 0), {"resolved": found, "unresolved": missing}
 
@@ -293,7 +302,7 @@ def grade_submission(submission_dir: Path, rubric: dict, manifest: dict) -> dict
     cases = submission.records("A3", "case")
     bugs, screenshots, extra_defects = collect_defects(
         submission.records("A4", "bug"), [expected_defects[defect_id] for defect_id in manifest["defect_ids"]],
-        submission.files, submission_dir, submission.jtl_metrics, performance,
+        submission, performance,
     )
     result_sections, missing_deliverables, deductions = [], [], []
     for section in sections:
@@ -302,7 +311,7 @@ def grade_submission(submission_dir: Path, rubric: dict, manifest: dict) -> dict
         missing = code != "PROF" and not paths
         if missing:
             missing_deliverables.append(code)
-        text = report_content(code, submission.documents[code]) if code != "PROF" else ""
+        text = canonical(report_content(code, submission.documents[code])) if code not in {"A3", "PROF"} else ""
         criterion_scores = []
         for criterion in section["criteria"]:
             if code == "A9":

@@ -19,19 +19,36 @@
 
 ## 快速开始
 
-平台需要 Python 3.10 或更新版本。自动判分使用 `olefile` 和 `xlrd`。 [依赖清单](requirements.txt)
+平台自动判分使用 `olefile` 和 `xlrd`。 [依赖清单](requirements.txt)
 
 ### Windows
 
-双击 `start.cmd`。启动器按需在 `%LOCALAPPDATA%\ERP-Test-Training\.venv` 创建虚拟环境，并自动打开浏览器。点击页面上的「配置环境」可安装所需训练工具和判分依赖。
+在 Windows 10 22H2 x64 或 Windows 11 x64 上，[下载 Windows x64 启动包](https://github.com/luehunnie/softwaretest_competition_training_platfrom/releases/latest/download/ERP-Training-Windows-x64.zip)并完整解压，用训练账号双击根目录的 `start.cmd`。首次启动按需从包内为当前用户安装 Python 3.13 和依赖，随后自动打开浏览器。无需管理员权限、联网、WinGet 或预先配置 PATH。
+
+平台和两套 ERP 都在这台虚拟机内运行，启动包已带齐 ERP 组件，无需 Docker。要准备完整考场，在页面点击「配置环境」，安装训练工具并准备本轮 ERP 和试卷。PyCharm 选择已有解释器 `%LOCALAPPDATA%\ERP-Test-Training\.venv\Scripts\python.exe`，写题和复盘共用这个环境。联网及机房离线安装见 [Windows 环境使用说明](<赛后训练资料/02 Windows环境/使用说明.md>)。
+
+直接使用源码时也可双击 `start.cmd`，首次缺少 Python 或依赖时从清华大学镜像站下载。源码版 ERP 部署见下文。
+
+#### 单机双 ERP 虚拟机配置
+
+以下配置参考 [PyCharm 安装要求](https://www.jetbrains.com/help/pycharm/installation-guide.html)和 [LoadRunner 2022 R1 系统要求](https://admhelp.microfocus.com/documents/lre/System_Requirements/2022-r1/LR_System_Requirements.pdf)估算。最低建议按 1 名选手分阶段使用工具计算，A8 依次使用 JMeter 和 LoadRunner。虚拟机内需为 LoadRunner 预留至少 50 GB 可用空间。
+
+| 配置 | 处理器 | 内存 | 磁盘 |
+| --- | --- | --- | --- |
+| 最低建议 | 4 vCPU | 8 GB | 128 GB SSD |
+| 推荐 | 6 vCPU | 12 GB | 160 GB SSD |
+
+Windows 版减少了两套 ERP 的空闲数据库连接，换卷时复用通过健康检查的进程。训练页转入后台后，平台同步状态时跳过提交目录扫描。
+
+在 macOS 主机的 Docker（Linux ARM64）中用随包 JAR 运行双 ERP，发出 A8 HTTP 请求后，10 个容器的内存占用合计约 1.29 GiB。这次采样不含 Windows、训练平台和桌面工具，也不代表峰值。
 
 ### macOS / Linux
 
-在仓库根目录创建虚拟环境、安装判分依赖并启动平台。训练工具需要提前安装。
+使用 Python 3.10 或更新版本，在仓库根目录创建虚拟环境、安装判分依赖并启动平台。训练工具需要提前安装。
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install --index-url https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 ./start.sh
 ```
 
@@ -47,7 +64,7 @@ python3 -m venv .venv
 | `--open-browser` | 启动后打开浏览器，`start.cmd` 已传入此参数 |
 | `--no-open-path` | 禁止平台调用系统文件管理器打开训练目录 |
 
-## 华夏 ERP 训练环境部署
+## 华夏 ERP 训练环境部署（源码版）
 
 ERP 实例使用 Docker Engine、Docker Compose v2 和 BuildKit。启动实例前先运行 Docker，首次构建需要联网获取镜像和构建依赖。以下启动命令均在 ERP 部署目录运行。 [ERP 部署目录](<赛后训练资料/03 ERP部署/>)
 

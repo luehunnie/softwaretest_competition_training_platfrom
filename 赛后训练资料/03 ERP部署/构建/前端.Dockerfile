@@ -1,5 +1,6 @@
 FROM node:22-alpine AS build
 WORKDIR /src
+ENV npm_config_registry=https://registry.npmmirror.com
 COPY 源码/jshERP-web/package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm install --legacy-peer-deps --no-audit --no-fund
 COPY 源码/jshERP-web/ ./

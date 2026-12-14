@@ -10,6 +10,8 @@ from contextlib import closing
 from ipaddress import ip_address
 from pathlib import Path
 
+from .windows_erp import WindowsERP, missing_components, reset_key
+
 ERP_NAMES = {"function": "功能测试机", "performance": "性能测试机"}
 ERP_IMAGES = (
     "mysql:8.0", "redis:6.2-alpine",
@@ -81,6 +83,12 @@ def _request(host, port, path, data=None, timeout=2):
 class LocalRunner:
     def __init__(self, config):
         self.config = config
+        self.native = sys.platform == "win32" and (config.project_dir / "windows-erp").is_dir()
+        self.services = {}
+
+    def close(self):
+        while self.services:
+            self.services.popitem()[1].close()
 
     def _docker(self):
         if os.name == "nt":
@@ -92,12 +100,18 @@ class LocalRunner:
             return
         script = self.config.windows_setup
         missing_tools = [
-            item for item in self.check_tools() if not item["ok"] and item["id"] not in ("docker", "grading")
+            item for item in self.check_tools() if not item["ok"] and item["id"] not in ("docker", "windows_erp", "grading")
         ]
-        if missing_tools:
-            _run_setup([*_powershell(script), *(["-Offline"] if offline else [])], log)
+        command = _powershell(script)
+        if offline:
+            command.append("-Offline")
+        if not missing_tools:
+            command.append("-ShortcutsOnly")
+        _run_setup(command, log)
         if not all(importlib.util.find_spec(name) for name in ("olefile", "xlrd")):
-            sources = ["--no-index", "--find-links", str(script.parent / "offline/wheels")] if offline else []
+            sources = ["--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple"]
+            if offline:
+                sources = ["--no-index", "--find-links", str(script.parent / "offline/wheels")]
             _run_setup([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *sources,
                         "-r", str(self.config.project_dir / "requirements.txt")], log)
 
@@ -126,10 +140,16 @@ class LocalRunner:
 
         javac, _ = java_programs()
         jdk_ok, jdk_detail = _command_output([javac, "-version"]) if javac else (False, "未找到 javac")
-        docker = self._docker()
-        docker_ok, docker_detail = (
-            _command_output([docker, "info", "--format", "{{.ServerVersion}}"]) if docker else (False, "未找到 Docker")
-        )
+        if self.native:
+            missing = missing_components(config)
+            runtime = check("windows_erp", "随包 ERP 组件", not missing,
+                            "缺少 " + "、".join(missing) if missing else "MySQL、Redis、Java、Caddy、前后端和重置服务")
+        else:
+            docker = self._docker()
+            docker_ok, docker_detail = (
+                _command_output([docker, "info", "--format", "{{.ServerVersion}}"]) if docker else (False, "未找到 Docker")
+            )
+            runtime = check("docker", "Docker", docker_ok, docker_detail)
         jars = junit_jars(config)
         checks = [
             check(tool, name, path, path or "未找到")
@@ -141,7 +161,7 @@ class LocalRunner:
         checks.extend([
             check("jdk", "JDK", jdk_ok, jdk_detail),
             check("junit", "JUnit JAR", all(path.is_file() for path in jars), config.junit_dir),
-            check("docker", "Docker", docker_ok, docker_detail),
+            runtime,
             check("python", "Python", True, sys.executable),
             *(
                 check(module, module, importlib.util.find_spec(module), sys.executable)
@@ -152,8 +172,22 @@ class LocalRunner:
         ])
         return checks
 
+    def _check_running(self, instance):
+        service = self.services.get(instance.target)
+        if not service or service.instance != instance:
+            raise RuntimeError("请配置环境启动随包 ERP。")
+        service.check_running()
+
     def check_erp(self, instance, version=None):
         name = ERP_NAMES[instance.target]
+        if self.native:
+            try:
+                self._check_running(instance)
+            except RuntimeError as error:
+                return [
+                    check(f"{instance.target}_{key}", f"{name} {path}", False, error)
+                    for key, path in (("healthz", "/healthz"), ("status", "/api/status"))
+                ]
         try:
             body = _request(instance.host, instance.port, "/healthz")
             if body.strip() != b"1":
@@ -176,6 +210,26 @@ class LocalRunner:
         return [health, reset]
 
     def ensure_started(self, instance, version, offline, log):
+        if self.native:
+            missing = missing_components(self.config)
+            if missing:
+                raise RuntimeError("随包 ERP 缺少 " + "、".join(missing) + "，请完整解压训练包并重新启动平台。")
+            if all(item["ok"] for item in self.check_erp(instance)):
+                self.services[instance.target].version = version
+                return
+            previous = self.services.pop(instance.target, None)
+            if previous:
+                previous.close()
+            log(f"启动{ERP_NAMES[instance.target]} {instance.access_url}。")
+            service = WindowsERP(self.config, instance, version)
+            self.services[instance.target] = service
+            try:
+                service.start(log)
+                self._wait_ready(instance, 120)
+            except Exception:
+                self.close()
+                raise
+            return
         checks = self.check_erp(instance)
         if all(item["ok"] for item in checks):
             return
@@ -202,25 +256,29 @@ class LocalRunner:
         }
         log(f"启动{name}。")
         _run_setup(command, log, env)
-        deadline = time.monotonic() + 30
+        self._wait_ready(instance, 30)
+
+    def _wait_ready(self, instance, timeout):
+        deadline = time.monotonic() + timeout
         while True:
+            if self.native:
+                self._check_running(instance)
             checks = self.check_erp(instance)
             if all(item["ok"] for item in checks):
                 return
             if time.monotonic() >= deadline:
                 issues = "，".join(item["detail"] for item in checks if not item["ok"])
-                raise RuntimeError(f"{name}启动后未就绪。{issues}")
+                detail = f" 请查看 {self.services[instance.target].directory} 下的日志。" if self.native else ""
+                raise RuntimeError(f"{ERP_NAMES[instance.target]}启动后未就绪。{issues}{detail}")
             time.sleep(1)
 
     def reset(self, instance, version):
-        key = os.getenv(f"ERP_{instance.target.upper()}_RESET_KEY") or os.getenv("ERP_RESET_KEY")
-        if not key:
-            env_file = self.config.deployment_dir / ".训练密钥.env"
-            key = dict(
-                line.split("=", 1) for line in env_file.read_text(encoding="utf-8-sig").splitlines()
-                if line and not line.startswith("#")
-            )["ERP_RESET_KEY"]
-        payload = {"key": key, "version": version, "confirm": True}
+        payload = {"version": version, "confirm": True}
+        if self.native:
+            self._check_running(instance)
+            if version == self.services[instance.target].version:
+                payload["set_startup_version"] = True
+        payload["key"] = reset_key(instance, self.config)
         result = json.loads(_request(instance.reset_host or instance.host, instance.reset_port,
                                      "/api/reset", payload, timeout=120))
         if (result["ok"], result["instance_type"], result["erp_version"]) != (True, instance.target, version):

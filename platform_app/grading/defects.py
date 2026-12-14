@@ -4,7 +4,7 @@ import re
 from .evidence import row_evidence
 from .parsers import IMAGE_EXTENSIONS
 from .records import defect_keys, record_text, reproducible
-from .semantic import concept_hits, folded
+from .semantic import canonical, canonical_hits, concept_hits, folded
 
 
 def reference_defect(fields, expected_defects):
@@ -15,19 +15,22 @@ def reference_defect(fields, expected_defects):
         r"(审核)\s+[a-z0-9_-]+\s*(前|后)", r"\1\2", folded(fields.get("steps", ""))
     )
     phase = set(concept_hits(symptom + "\n" + steps, phase_groups))
+    canonical_text = canonical(text)
+    canonical_symptom = canonical(symptom)
     matches = []
     for defect in expected_defects:
-        reference_phase = concept_hits(defect["title"], phase_groups)
-        if phase and reference_phase and phase.isdisjoint(reference_phase):
+        groups = defect["semantic_concepts"]
+        if not canonical_hits(canonical_symptom, groups[-1:]):
             continue
+        if phase:
+            reference_phase = concept_hits(defect["title"], phase_groups)
+            if reference_phase and phase.isdisjoint(reference_phase):
+                continue
         sample_code = defect["sample_code"]
-        sample = concept_hits(text, [[sample_code]])
+        sample = canonical_hits(canonical_text, [[sample_code]])
         if not sample and previous_version_sample(text, sample_code):
             continue
-        groups = defect["semantic_concepts"]
-        hits = set(concept_hits(text, groups))
-        if not concept_hits(symptom, groups[-1:]):
-            continue
+        hits = set(canonical_hits(canonical_text, groups))
         if len(hits) == len(groups) or (sample and set(range(1, len(groups))) <= hits):
             matches.append((bool(sample), len(hits) / len(groups), len(groups), defect["id"]))
     return max(matches)[-1] if matches else None
@@ -86,12 +89,12 @@ def _verified_performance(fields, paths, inspect_jtl, spec):
     return False
 
 
-def collect_defects(records, expected_defects, files, root, inspect_jtl, performance_spec):
+def collect_defects(records, expected_defects, submission, performance_spec):
     matched, screenshot_ids, candidates = {}, set(), {}
     fingerprints = {}
     for document, fields in records:
         defect_id = reference_defect(fields, expected_defects)
-        linked, inline = row_evidence(document, fields, files, root)
+        linked, inline = row_evidence(document, fields, submission)
         if defect_id:
             matched.setdefault(defect_id, []).append(fields)
             if any(path.suffix.lower() in IMAGE_EXTENSIONS for path in linked) or any(
@@ -109,8 +112,8 @@ def collect_defects(records, expected_defects, files, root, inspect_jtl, perform
         )
         for key in keys:
             fingerprints[key] = defect_id
-        evidence = {files[path] for path in linked} | inline
-        verified = _verified_performance(fields, linked, inspect_jtl, performance_spec)
+        evidence = {submission.files[path] for path in linked} | inline
+        verified = _verified_performance(fields, linked, submission.jtl_metrics, performance_spec)
         if defect_id in candidates:
             candidate = candidates[defect_id]
             candidate["evidence"] = sorted(evidence | set(candidate["evidence"]))

@@ -8,14 +8,28 @@ CLAUDE.md
 .mcp.json
 .artifacts/
 
+# Windows offline installers & release files
+/赛后训练资料/02 Windows环境/offline/
+/windows-erp/
+/ERP-Training/
+/ERP-Training-Windows-x64/
+/ERP-Training-Windows-x64.zip
+/ERP-Training-Windows-x64*.sha256*
+/SHA256SUMS
+/SHA256SUMS.txt
+
 # Local runtime & logs
 runtime/
-data/
+/data/
+/证据/
+/erp_versions/*/reference_answer/证据/
+/赛后训练资料/04 标准答案/工具答案/证据/
 *.db
 *.sqlite
 *.sqlite3
 *.sqlite3-*
 *.log
+*.pid
 logs/
 
 # Secrets & local env
@@ -31,9 +45,14 @@ __pycache__/
 venv/
 .pytest_cache/
 .coverage
+.coverage.*
 coverage/
 htmlcov/
 *.egg-info/
+
+# Java
+*.class
+*.hprof
 
 # Node / JS
 node_modules/
@@ -43,8 +62,16 @@ dist/
 # OS / Editor
 .DS_Store
 Thumbs.db
+desktop.ini
 .idea/
+*.iml
+.classpath
+.project
+.settings/
 .vscode/
 *.swp
 *.swo
+*.tmp
+~$*
+.~lock.*#
 *~

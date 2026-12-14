@@ -17,12 +17,12 @@ RESET_KEY = os.environ['ERP_RESET_KEY']
 PERFORMANCE = os.environ['ERP_TRAINING_PERFORMANCE'] == 'true'
 INSTANCE_TYPE = 'performance' if PERFORMANCE else 'function'
 INSTANCE = '性能测试' if PERFORMANCE else '功能测试'
-VERSIONS_DIR = Path('erp_versions')
+VERSIONS_DIR = Path(os.environ.get('ERP_VERSIONS_DIR', 'erp_versions'))
 CATALOG = json.loads((VERSIONS_DIR / 'catalog.json').read_text(encoding='utf-8'))
 VERSIONS = {entry['version_id']: entry for entry in CATALOG['versions']}
 STARTUP_VERSION = os.environ.get('ERP_TRAINING_VERSION', CATALOG['default_version'])
-SCHEMA = Path('seed/10-schema.sql')
-TRAINING_SEED = Path('seed/30-training.sql')
+SCHEMA = Path(os.environ.get('ERP_SCHEMA', 'seed/10-schema.sql'))
+TRAINING_SEED = Path(os.environ.get('ERP_TRAINING_SEED', 'seed/30-training.sql'))
 VERSION_TABLES = {
     'jsh_material', 'jsh_material_extend', 'jsh_material_initial_stock', 'jsh_material_current_stock',
     'jsh_depot_head', 'jsh_depot_item', 'jsh_account_head', 'jsh_account_item',
@@ -31,7 +31,8 @@ RESET_LOCK = Lock()
 
 
 def connect():
-    return pymysql.connect(host='db', user='erp_training', password=os.environ['ERP_DB_PASSWORD'],
+    return pymysql.connect(host=os.environ.get('ERP_DB_HOST', 'db'), port=int(os.environ.get('ERP_DB_PORT', 3306)),
+                           user='erp_training', password=os.environ['ERP_DB_PASSWORD'],
                            database='jsh_erp', charset='utf8mb4',
                            client_flag=CLIENT.MULTI_STATEMENTS)
 
@@ -60,7 +61,9 @@ def initialize_training_version():
         restore_training_data(STARTUP_VERSION)
 
 
-def restore_training_data(version):
+def restore_training_data(version, *, set_startup_version=False):
+    global STARTUP_VERSION
+    startup_version = version if set_startup_version else STARTUP_VERSION
     schema_lines = SCHEMA.read_text(encoding='utf-8-sig').splitlines()
     tables = [line.split('`')[1] for line in schema_lines if line.startswith('CREATE TABLE `')]
     # MySQL DDL 隐式提交，复位时只重放原始数据。
@@ -82,9 +85,12 @@ def restore_training_data(version):
                 while cursor.nextset():
                     pass
             cursor.execute('UPDATE erp_training_state SET active_version = %s, startup_version = %s WHERE id = 1',
-                           (version, STARTUP_VERSION))
-        redis.Redis(host='cache', port=6379).flushdb()
+                           (version, startup_version))
+        redis.Redis(host=os.environ.get('ERP_REDIS_HOST', 'cache'),
+                    port=int(os.environ.get('ERP_REDIS_PORT', 6379))).flushdb()
         connection.commit()
+    # 随包服务复用后，后续手动重置也要沿用本轮的启动版本。
+    STARTUP_VERSION = startup_version
 
 
 class ResetPage(BaseHTTPRequestHandler):
@@ -181,7 +187,7 @@ class ResetPage(BaseHTTPRequestHandler):
             self.reset_response(409, '本实例正在恢复，请稍候。')
             return
         try:
-            restore_training_data(version)
+            restore_training_data(version, set_startup_version=fields.get('set_startup_version') is True)
         except (pymysql.MySQLError, redis.RedisError):
             logging.exception('恢复训练数据失败')
             if self.path == '/':
@@ -196,4 +202,5 @@ class ResetPage(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     initialize_training_version()
-    ThreadingHTTPServer(('0.0.0.0', 8080), ResetPage).serve_forever()
+    address = (os.environ.get('ERP_RESET_BIND', '0.0.0.0'), int(os.environ.get('ERP_RESET_PORT', 8080)))
+    ThreadingHTTPServer(address, ResetPage).serve_forever()

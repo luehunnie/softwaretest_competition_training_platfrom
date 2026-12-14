@@ -82,7 +82,7 @@ class Environment:
     def _ready(self):
         return (
             self.record["prepared"] and not self.running and not self.resetting
-            and self.storage.round(self.record["round_id"]) is None
+            and self.storage.round_state(self.record["round_id"]) is None
             and self.storage.materials_dir.is_dir() and self.storage.submission_dir.is_dir()
             and bool(self.checks) and all(item["ok"] for item in self.checks)
         )
@@ -140,26 +140,40 @@ class Environment:
         with self.storage.lock:
             self.record["setup_logs"].append(message)
 
-    def _setup(self, offline, skip_tool_install, instances, version):
+    def resume(self):
+        if not self.runner.native or not self.record["prepared"]:
+            return
+        if self.storage.round_state(self.record["round_id"]) == "submitted":
+            return
+        self.running = True
+        Thread(target=self._setup, args=(True, True, self.instances, self.record["version_id"]),
+               kwargs={"resume": True}, name="erp-resume", daemon=True).start()
+
+    def _setup(self, offline, skip_tool_install, instances, version, resume=False):
         error = None
         try:
-            self._log("配置并检查训练工具。")
-            self.runner.configure_tools(offline, skip_tool_install, self._log)
+            if resume:
+                self._log(f"重新启动本轮 ERP {version}。")
+            else:
+                self._log("配置并检查训练工具。")
+                self.runner.configure_tools(offline, skip_tool_install, self._log)
             tools = self.runner.check_tools()
             with self.storage.lock:
                 self.checks = tools
             for instance in instances:
                 self.runner.ensure_started(instance, version, offline, self._log)
-                self._log(f"恢复{ERP_NAMES[instance.target]}至 {version}。")
-                self._log(self.runner.reset(instance, version))
+                if not resume:
+                    self._log(f"恢复{ERP_NAMES[instance.target]}至 {version}。")
+                    self._log(self.runner.reset(instance, version))
             checks = tools + self._erp_checks(instances, version)
             with self.storage.lock:
                 self.checks = checks
             failed = [item["name"] for item in checks if not item["ok"]]
             if failed:
                 raise RuntimeError("环境检测未通过：" + "、".join(failed))
-            self._log("刷新原始素材并创建空提交目录。")
-            self.storage.refresh_workspace(self.config.version_materials(version), self.config.submission_templates)
+            if not resume:
+                self._log("刷新原始素材并创建空提交目录。")
+                self.storage.refresh_workspace(self.config.version_materials(version), self.config.submission_templates)
             self._log("环境已就绪。")
         except Exception as exc:
             logging.exception("环境配置失败")
@@ -168,7 +182,7 @@ class Environment:
         finally:
             with self.storage.lock:
                 self.running = False
-                self.record.update(prepared=error is None, last_error=error)
+                self.record.update(prepared=resume or error is None, last_error=error)
                 self.storage.save_environment(self.record)
 
     def reset_erp(self, target):
@@ -190,7 +204,7 @@ class Environment:
                     ok = all(item["ok"] for item in checks)
                     if not ok:
                         message = "，".join(item["detail"] for item in checks if not item["ok"])
-                except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
+                except (OSError, ValueError, KeyError, RuntimeError, http.client.HTTPException) as error:
                     ok, message = False, str(error)
                 results[instance.target] = {**_instance_details(instance), "ok": ok, "message": message}
         finally:

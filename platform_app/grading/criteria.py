@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 
 from .records import filled, record_text
-from .semantic import canonical, concept_hits, folded, matching_terms, normalized
+from .semantic import canonical, canonical_hits, concept_hits, folded, matching_terms, normalized
 
 _TEMPLATE_FIELDS = {
     "A2": (("概述",), ("测试任务", "测试目标"), ("测试资源", "环境与数据"), ("功能分解", "受测范围"),
@@ -88,9 +88,9 @@ def terminology(terms, documents):
     ]
 
 
-def semantic_score(text, criterion):
+def semantic_score(canonical_text, criterion):
     groups = criterion["concept_groups"]
-    hits = concept_hits(text, groups)
+    hits = canonical_hits(canonical_text, groups)
     required = criterion.get("min_groups", len(groups))
     return float(len(hits) >= required), {"matched_groups": hits, "required_groups": required}
 
@@ -107,7 +107,7 @@ def case_coverage(records, criterion):
             continue
         known_ids.add(identity)
         known_text.add(key)
-        cases.append(text)
+        cases.append(key)
         if entry.get("requirement"):
             related[folded(entry["requirement"])].append(text)
     key_cases = criterion["key_case_groups"]
@@ -115,8 +115,9 @@ def case_coverage(records, criterion):
     for case in key_cases:
         required = case.get("min_groups", len(case["concept_groups"]))
         requirement = case["id"].split("-", 1)[0].lower()
-        candidates = [*cases, "\n".join(related[requirement])]
-        if any(len(concept_hits(text, case["concept_groups"])) >= required for text in candidates):
+        groups = case["concept_groups"]
+        if (any(len(canonical_hits(text, groups)) >= required for text in cases)
+                or len(concept_hits("\n".join(related[requirement]), groups)) >= required):
             covered.append(case["id"])
     count_score = min(len(cases) / criterion["min_cases"], 1)
     coverage_score = len(covered) / len(key_cases) if key_cases else count_score

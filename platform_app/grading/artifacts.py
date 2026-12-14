@@ -419,10 +419,11 @@ def inspect_jtl(path: Path) -> dict:
         raise ValueError("JTL 包含无效的耗时或成功状态")
     count = len(elapsed)
     errors = sum(success.lower() == "false" for _, success, _ in rows)
+    urls = {url for _, _, url in rows}
     samples = {
-        (urlsplit(url).path.lower(), material.upper())
-        for _, _, url in rows
-        for material in parse_qs(urlsplit(url).query).get("materialParam", ("",))
+        (url.path.lower(), material.upper())
+        for url in map(urlsplit, urls)
+        for material in parse_qs(url.query).get("materialParam", ("",))
     }
     if samples == {("", "")}:
         samples.clear()

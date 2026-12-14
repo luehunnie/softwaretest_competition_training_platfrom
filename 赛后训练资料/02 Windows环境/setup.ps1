@@ -49,23 +49,27 @@ function Start-Installer([string]$File, [string]$InstallerArguments) {
     }
 }
 
-function Install-Tool([string]$Id, [string]$File, [string]$InstallerArguments, [string]$Scope) {
+function Get-LocalInstaller([string]$File) {
     $installerPath = Join-Path $localPackages $File
     if (Test-Path -LiteralPath $installerPath -PathType Leaf) {
-        Start-Installer $installerPath $InstallerArguments
-        return
+        return $installerPath
     }
     if ($Offline) {
         throw "离线安装缺少 $installerPath。"
+    }
+}
+
+function Install-Tool([string]$Id, [string]$File) {
+    $installerPath = Get-LocalInstaller $File
+    if ($installerPath) {
+        Start-Installer $installerPath
+        return
     }
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $winget) {
         throw '找不到 WinGet。请安装或更新 Windows 的「应用安装程序」，或按使用说明准备离线包。'
     }
     $options = @('install', '--id', $Id, '--exact', '--source', 'winget', '--architecture', 'x64', '--no-upgrade', '--silent')
-    if ($Scope) {
-        $options += @('--scope', $Scope)
-    }
     Write-Host "配置 $Id"
     & $winget.Source @options
     if ($LASTEXITCODE -notin 0, -1978335189) {
@@ -129,7 +133,13 @@ Install-Tool 'Postman.Postman' 'Postman.exe'
 
 $python = Get-Python
 if (-not $python) {
-    Install-Tool 'Python.Python.3.13' 'Python313.exe' '/passive InstallAllUsers=0 Include_pip=1' 'user'
+    $installerPath = Get-LocalInstaller 'Python313.exe'
+    if (-not $installerPath) {
+        $installerPath = Get-Asset 'python-3.13.17-amd64.exe' `
+            'https://mirrors.tuna.tsinghua.edu.cn/python/3.13.17/python-3.13.17-amd64.exe' `
+            'SHA256' '5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190'
+    }
+    Start-Installer $installerPath '/passive InstallAllUsers=0 Include_pip=1'
     $python = Get-Python
     if (-not $python) {
         throw '找不到已注册的 Python 3.13。请检查 Python 3.13 x64 安装是否完成。'

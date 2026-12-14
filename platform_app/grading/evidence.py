@@ -27,33 +27,29 @@ def reference_names(text, extensions=REFERENCE_EXTENSIONS):
     }
 
 
-def _matching_reference(reference, names):
-    if reference in names:
-        return True
-    for name in names:
-        prefix = reference.removesuffix(name)
-        if prefix != reference and prefix and re.fullmatch(r"[\u3400-\u9fff]+", prefix):
-            return True
-    return False
+def _candidate_names(reference):
+    # 中文正文与文件名之间可能没有空格，例如“见截图.png”。
+    yield reference
+    for index, char in enumerate(reference):
+        if not "\u3400" <= char <= "\u9fff":
+            break
+        yield reference[index + 1:]
 
 
-def resolve_reference(reference, document, relative_files, root):
+def resolve_reference(reference, document, submission):
     reference = folded(reference)
-    parent = folded(document.path.relative_to(root).parent.as_posix())
-    if "/" in reference:
-        return tuple(
-            path for path, relative in relative_files.items()
-            if _matching_reference(posixpath.normpath(reference), {folded(relative)})
-            or posixpath.normpath(f"{parent}/{reference}") == folded(relative)
-        )
-    return tuple(
-        path for path in relative_files if _matching_reference(reference, {folded(path.name)})
-    )
+    if "/" not in reference:
+        return {path for name in _candidate_names(reference) for path in submission.by_name.get(name, ())}
+    parent = folded(document.path.relative_to(submission.root).parent.as_posix())
+    paths = set(submission.by_relative.get(posixpath.normpath(f"{parent}/{reference}"), ()))
+    for name in _candidate_names(posixpath.normpath(reference)):
+        paths.update(submission.by_relative.get(name, ()))
+    return paths
 
 
 def embedded_reference(reference, document):
     names = {folded(name) for name in (*document.images, *document.image_labels)}
-    return _matching_reference(folded(reference), names)
+    return any(name in names for name in _candidate_names(folded(reference)))
 
 
 def _section_text(text, tool):
@@ -70,7 +66,8 @@ def _section_text(text, tool):
     return "\n".join(blocks)
 
 
-def evidence_artifacts(code, criterion, documents, relative_files, root):
+def evidence_artifacts(code, criterion, submission):
+    documents = submission.documents[code]
     extensions = {extension.lower() for extension in criterion["file_extensions"]}
     criterion_id = criterion["id"]
     tool = next((tool for tool in ("jmeter", "loadrunner") if tool in criterion_id), None)
@@ -78,24 +75,22 @@ def evidence_artifacts(code, criterion, documents, relative_files, root):
     for document in documents:
         text = _section_text(document.text, tool)
         for reference in reference_names(text, extensions):
-            paths.update(resolve_reference(reference, document, relative_files, root))
+            paths.update(resolve_reference(reference, document, submission))
         if extensions & IMAGE_EXTENSIONS and (not tool or text):
             embedded.update(
-                f"{relative_files[document.path]}#{name}" for name in document.images
+                f"{submission.files[document.path]}#{name}" for name in document.images
                 if Path(name).suffix.lower() in extensions
             )
-    for path, relative in relative_files.items():
-        name = folded(relative)
-        suffix = path.suffix.lower()
-        if suffix not in extensions:
-            continue
-        if tool:
-            if tool in name or (tool == "jmeter" and suffix == ".jtl"):
+    for suffix in extensions:
+        for path in submission.by_extension[suffix]:
+            name = folded(submission.files[path])
+            if tool:
+                if tool in name or (tool == "jmeter" and suffix == ".jtl"):
+                    paths.add(path)
+            elif code.lower() in _SECTION_MARK.findall(name):
                 paths.add(path)
-        elif code.lower() in _SECTION_MARK.findall(name):
-            paths.add(path)
     paths.difference_update(document.path for document in documents)
-    return {path for path in paths if usable_evidence(path)}, embedded
+    return {path for path in paths if submission.usable_evidence(path)}, embedded
 
 
 def usable_evidence(path):
@@ -113,34 +108,34 @@ def usable_evidence(path):
     return bool(header.strip())
 
 
-def report_references(documents, relative_files, root):
+def report_references(documents, submission):
     found, missing = set(), set()
     for document in documents:
         for reference in reference_names(document.text, REFERENCE_EXTENSIONS - {".csv", ".txt", ".log", ".jtl"}):
-            label = f"{relative_files[document.path]} → {reference}"
-            if resolve_reference(reference, document, relative_files, root) or embedded_reference(reference, document):
+            label = f"{submission.files[document.path]} → {reference}"
+            if resolve_reference(reference, document, submission) or embedded_reference(reference, document):
                 found.add(label)
             else:
                 missing.add(label)
         for number in _FIGURE.findall(document.text):
-            label = f"{relative_files[document.path]} → 图 {number}"
+            label = f"{submission.files[document.path]} → 图 {number}"
             (found if 0 < int(number) <= len(document.images) else missing).add(label)
     return sorted(found), sorted(missing)
 
 
-def row_evidence(document, fields, relative_files, root):
+def row_evidence(document, fields, submission):
     text = fields.get("evidence", "") + "\n" + fields.get("actual", "")
     references = reference_names(text, IMAGE_EXTENSIONS | LOG_EXTENSIONS)
     linked = {
         path for reference in references
-        for path in resolve_reference(reference, document, relative_files, root) if usable_evidence(path)
+        for path in resolve_reference(reference, document, submission) if submission.usable_evidence(path)
     }
     inline_images = {
-        f"{relative_files[document.path]}#{reference}"
+        f"{submission.files[document.path]}#{reference}"
         for reference in references if embedded_reference(reference, document)
     }
     inline_images.update(
-        f"{relative_files[document.path]}#{document.images[int(number) - 1]}"
+        f"{submission.files[document.path]}#{document.images[int(number) - 1]}"
         for number in _FIGURE.findall(text) if 0 < int(number) <= len(document.images)
     )
     identifiers = re.findall(

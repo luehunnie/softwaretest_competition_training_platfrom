@@ -3,6 +3,7 @@ import re
 import shutil
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -11,6 +12,7 @@ import pytest
 
 from platform_app.config import PROJECT_DIR, read_json
 from platform_app.grading import apply_extra_defect_verification, calculate_grade_tier, grade_submission
+from platform_app.grading.evidence import usable_evidence
 from platform_app.grading.parsers import WORDML
 from platform_app.grading.semantic import concept_hits
 
@@ -277,7 +279,9 @@ def test_extra_defects_review_and_grade_tier_acceptance(answer):
     duplicate = ("EX-05", *extras[0][1:-1], "A13-run.png")
     unverifiable = ("EX-06", "", "库存", "查询无结果", "打开库存执行查询", "有结果", "无结果", "低", "")
     _table(root / "07-A4-Bug清单.csv", BUG_HEADERS, [*rows, *extras, duplicate, unverifiable])
-    result = grade_submission(root, rubric, manifest)
+    with patch("platform_app.grading.engine.usable_evidence", wraps=usable_evidence) as inspect:
+        result = grade_submission(root, rubric, manifest)
+    assert [call.args[0] for call in inspect.call_args_list].count(root / "A7-run.png") == 1
     assert len(result["extra_defects"]) == 4
     assert result["total_score"] == 100
     defect = result["extra_defects"][0]

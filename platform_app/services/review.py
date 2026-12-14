@@ -10,13 +10,12 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from platform_app.config import read_json
-from platform_app.storage import file_entries
+from platform_app.storage import SCORE_KEYS, file_entries
 
 from . import ApiError
 from .runner import java_programs, junit_jars
 
 RERUN_SECONDS = 15
-SCORE_KEYS = ("base_score", "extra_score", "total_score", "grade_tier")
 ROUND_KEYS = ("round_id", "erp_version", "started_at", "submitted_at", "duration_seconds",
               "elapsed_seconds", "submit_reason")
 CODE_SECTIONS = {".py": "A7", ".java": "A11", ".c": "A9", ".jmx": "A9", ".jtl": "A9", ".json": "A13"}
@@ -231,8 +230,8 @@ class Review:
             for record in self.storage.submitted_rounds()
         ]}
 
-    def _submitted_round(self, round_id):
-        record = self.storage.round(round_id)
+    def _submitted_round(self, round_id, *, with_grade=False):
+        record = self.storage.round(round_id, with_grade=with_grade)
         if not record or record["state"] != "submitted":
             raise ApiError(404, "找不到已交卷的训练轮次。")
         return record
@@ -241,7 +240,7 @@ class Review:
         return self.config.version_dir / self.config.versions[record["erp_version"]]["reference_answer"]
 
     def detail(self, round_id):
-        record = self._submitted_round(round_id)
+        record = self._submitted_round(round_id, with_grade=True)
         return {
             **{key: record[key] for key in ROUND_KEYS}, "grade": record["grade"],
             "submission_files": file_entries(self.storage.archive_dir(round_id)),
@@ -270,13 +269,13 @@ class Review:
         return data, section
 
     def file_preview(self, round_id, kind, relative):
-        record = self._submitted_round(round_id)
+        record = self._submitted_round(round_id, with_grade=kind == "submission-file")
         if kind == "submission-file":
             return self._submission_preview(record, relative)[0]
         return self._preview(record, "reference-file", relative)
 
     def compare(self, round_id, submission_path, reference_path):
-        record = self._submitted_round(round_id)
+        record = self._submitted_round(round_id, with_grade=True)
         submission, section = self._submission_preview(record, submission_path)
         if reference_path is None:
             files = read_json(self._reference_index(record))["files"]
@@ -288,7 +287,7 @@ class Review:
         from platform_app.grading import apply_extra_defect_verification
 
         with self.storage.lock:
-            record = self._submitted_round(round_id)
+            record = self._submitted_round(round_id, with_grade=True)
             try:
                 grade = apply_extra_defect_verification(record["grade"], defect_id, verified, note)
             except KeyError as exc:

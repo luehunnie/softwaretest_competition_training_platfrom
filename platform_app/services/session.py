@@ -37,7 +37,7 @@ class Sessions:
             self.changed.notify_all()
         self.watcher.join()
 
-    def _view(self, record):
+    def _view(self, record, include_files=True):
         prepared = self.environment.record
         if record:
             state = record["state"]
@@ -50,6 +50,7 @@ class Sessions:
             state = "idle"
             submission = self.storage.submission_dir if prepared["prepared"] else None
             instances = self.environment.instances
+        files = file_entries(submission) if submission and include_files else []
         return {
             "state": state,
             "remaining_seconds": math.ceil(_remaining(record, self.clock())) if record else EXAM_DURATION,
@@ -58,23 +59,21 @@ class Sessions:
             "erp_version": record["erp_version"] if record else prepared["version_id"] if submission else None,
             "materials_dir": str(self.storage.materials_dir) if submission else None,
             "submission_dir": str(submission) if submission else None,
-            "submission_files": [
-                entry for entry in file_entries(submission) if entry["type"] == "file"
-            ] if submission else [],
+            "submission_files": [entry for entry in files if entry["type"] == "file"],
             "environment_manifest": self.environment.manifest(instances),
             "started_at": record["started_at"] if record else None,
             "submitted_at": record.get("submitted_at") if record else None,
             "submit_reason": record.get("submit_reason") if record else None,
         }
 
-    def current(self):
+    def current(self, include_files=True):
         with self.changed:
             record = self._settle_expiration(self.storage.latest_round(), self.clock())
             prepared = self.environment.record
             if record and record["state"] == "submitted" and prepared["prepared"]:
                 if prepared["round_id"] != record["round_id"]:
                     record = None
-            return self._view(record)
+            return self._view(record, include_files)
 
     def start(self, duration):
         self.environment.status()
@@ -113,7 +112,7 @@ class Sessions:
             self.changed.notify_all()
             return self._view(record)
 
-    def submit(self):
+    def submit(self, include_files=True):
         with self.changed:
             now = self.clock()
             record = self.storage.latest_round()
@@ -123,7 +122,7 @@ class Sessions:
             if record["state"] != "submitted":
                 record = self._archive_and_grade(record, now, "manual")
             self.changed.notify_all()
-            return {**self._view(record), "grade": record["grade"]}
+            return {**self._view(record, include_files), "grade": record["grade"]}
 
     def _settle_expiration(self, record, now):
         if record and record["state"] == "running" and record["deadline"] <= now:

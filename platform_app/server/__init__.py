@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/environment/status":
             self._json(200, self.server.environment.status())
         elif path == "/api/session/current":
-            self._json(200, self.server.sessions.current())
+            self._json(200, self.server.sessions.current(include_files=query.get("files") != ["0"]))
         elif path == "/api/rounds":
             self._json(200, review.history())
         elif path.startswith("/api/rounds/"):
@@ -177,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/session/submit":
             if not _field(body, "confirmed", bool, False):
                 raise ApiError(400, "请确认交卷。")
-            self._json(200, sessions.submit())
+            self._json(200, sessions.submit(include_files=_field(body, "include_files", bool, True)))
         elif path == "/api/system/open-path":
             self._json(200, environment.open_path(_choice(body, "target", ("materials", "submission"))))
         elif path.startswith("/api/rounds/"):

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -16,6 +17,7 @@ from platform_app.config import Config, ERPInstance, PROJECT_DIR, read_json
 from platform_app.grading.parsers import parse_document
 from platform_app.server import PlatformServer
 from platform_app.services.runner import LocalRunner, check, java_programs, junit_jars
+from platform_app.storage import Storage, file_entries
 
 MATERIALS = PROJECT_DIR / "赛后训练资料"
 ORIGINAL = MATERIALS / "01 选手材料"
@@ -267,6 +269,50 @@ def test_four_hour_countdown_pause_resume_and_restart(training):
     with launch(clock=clock) as server:
         current = request(server, "/api/session/current")
         assert (current["state"], current["remaining_seconds"]) == ("running", 14236)
+
+
+def test_session_sync_and_archive_skip_links_and_see_current_files(training, tmp_path):
+    launch, _, _ = training
+    with launch() as server:
+        work = Path(prepare(server)["submission_dir"])
+        started = request(server, "/api/session/start", {})
+        folder = work / "项目"
+        folder.mkdir()
+        answer = folder / "答卷.txt"
+        answer.write_bytes(b"one")
+        (work / "文件链接").symlink_to(answer)
+        (tmp_path / "外部").mkdir()
+        (work / "目录链接").symlink_to(tmp_path / "外部", target_is_directory=True)
+        with patch("platform_app.services.session.file_entries", wraps=file_entries) as scan:
+            current = request(server, "/api/session/current?files=0")
+            assert current["state"] == "running" and current["submission_files"] == []
+            scan.assert_not_called()
+            files = request(server, "/api/session/current")["submission_files"]
+            assert [(item["path"], item["size"]) for item in files] == [("项目/答卷.txt", 3)]
+            answer.write_bytes(b"latest")
+            assert request(server, "/api/session/current")["submission_files"][0]["size"] == 6
+            submitted = request(server, "/api/session/submit", {"confirmed": True, "include_files": False})
+            assert scan.call_count == 2
+        archive = Path(submitted["submission_dir"])
+        assert [item.name for item in archive.iterdir()] == ["项目"]
+        assert (archive / "项目/答卷.txt").read_bytes() == b"latest"
+        shutil.rmtree(archive)
+        assert request(server, f"/api/rounds/{started['round_id']}")["submission_files"] == []
+
+
+def test_existing_rounds_get_summaries_once(tmp_path):
+    storage = Storage(tmp_path)
+    score = {"base_score": 90, "extra_score": 1, "total_score": 91, "grade_tier": "测试界扫地僧"}
+    record = {"round_id": "first", "state": "submitted", "grade": {**score, "sections": [{"code": "A2"}]}}
+    with storage.connect() as database:
+        database.execute("DROP TABLE round_summaries")
+        database.execute("INSERT INTO rounds VALUES ('first', 'submitted', ?)", (json.dumps(record),))
+    assert Storage(tmp_path).round("first") == record
+    with patch("platform_app.storage.json.loads", wraps=json.loads) as decode:
+        storage = Storage(tmp_path)
+        decode.assert_not_called()
+        assert list(storage.submitted_rounds()) == [{**record, "grade": score}]
+        assert "sections" not in decode.call_args.args[0]
 
 
 def test_timeout_submits_without_browser_and_marks_missing_a13(training):

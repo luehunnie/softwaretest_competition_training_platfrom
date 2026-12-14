@@ -96,7 +96,7 @@ def deduction_annotation(section, criterion, scored, submission, expected_defect
     kind, details = criterion["kind"], scored["details"]
     paths = list(submission.deliverables[code])
     if kind == "script_artifact":
-        for path in submission.by_extension(SCRIPT_EXTENSIONS[criterion["language"]]):
+        for path in submission.by_extension[SCRIPT_EXTENSIONS[criterion["language"]]]:
             relative = submission.files[path]
             if path.suffix.lower() != ".json" or relative in details.get("artifacts", {}) or "postman" in relative.lower():
                 paths.append(relative)

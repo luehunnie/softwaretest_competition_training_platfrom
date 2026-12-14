@@ -176,4 +176,10 @@ sudo ifconfig lo0 alias 127.0.20.1
 
 ## 许可证
 
-平台代码采用 MIT 许可证。仓库内的华夏 ERP 源码保留 Apache 2.0 许可证。 [平台许可证](LICENSE) · [华夏 ERP 源码许可证](<赛后训练资料/03 ERP部署/源码/LICENSE>)
+Copyright (c) 2026 luehunnie
+
+平台代码自本版本起采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。此前发布的版本仍适用各自发布时的许可证。
+
+仓库内的华夏 ERP 源码保留原 [Apache-2.0 许可证](<赛后训练资料/03 ERP部署/源码/LICENSE>)。其他第三方组件遵循各自的许可证。
+
+赛题材料的使用和分发以原权利人的授权为准。

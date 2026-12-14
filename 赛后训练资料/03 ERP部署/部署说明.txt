@@ -1,6 +1,6 @@
 华夏ERP训练环境部署
 
-本目录包含华夏ERP训练版源码、Apache 2.0 许可证、两套实例共用的初始数据，以及 Windows 和 Linux 启动脚本。运行环境使用 Docker Engine、Docker Compose v2 和 BuildKit。首次构建需要访问镜像仓库、Maven Central、npm 和 PyPI。启动前保持 Docker 已运行。
+本目录包含华夏ERP训练版源码、Apache 2.0 许可证、两套实例共用的初始数据，以及 Windows 和 Linux 启动脚本。运行环境使用 Docker Engine、Docker Compose v2 和 BuildKit。首次构建需通过 HTTPS 访问 registry.npmmirror.com、cdn.npmmirror.com、maven.aliyun.com 和 pypi.tuna.tsinghua.edu.cn。Docker 基础镜像仍从 Docker Hub 拉取。启动前保持 Docker 已运行。
 
 使用 CentOS 7 时，宿主机需已经装好可运行本包 Linux 容器镜像的 Docker Engine、Docker Compose v2 和 BuildKit。本次启动实测在 macOS 的 Docker Desktop Linux 引擎完成，CentOS 7 宿主机待验证。
 

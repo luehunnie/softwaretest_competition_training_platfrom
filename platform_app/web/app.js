@@ -147,7 +147,7 @@
     }
   }
 
-  function switchView(view, updateHash) {
+  function switchView(view, updateHash, comparePath) {
     const next = VIEWS.includes(view) ? view : "setup";
     state.currentView = next;
     document.querySelectorAll(".view-panel").forEach((el) => {
@@ -165,6 +165,11 @@
       window.scrollTo(0, 0);
     }
     if (next === "exam") refreshSession().catch((err) => showToast(err.message));
+    if ((next === "score" || next === "review") && state.rounds.length && !state.selectedRoundDetail) {
+      selectRound(state.rounds[0].round_id).catch((err) => showToast(err.message));
+    } else if (next === "review" && (comparePath || !state.selectedReferencePath)) {
+      loadComparison(comparePath || state.selectedSubmissionPath, null);
+    }
     renderTopbar();
   }
 
@@ -691,7 +696,7 @@
     const rScroll = $("pane-ref-scroll");
 
     state.selectedSubmissionPath = submissionPath || null;
-    state.selectedReferencePath = referencePath || null;
+    state.selectedReferencePath = null;
 
     document.querySelectorAll("[data-sub-path]").forEach((el) => {
       const selected = el.dataset.subPath === state.selectedSubmissionPath;
@@ -806,7 +811,10 @@
       state.selectedReferencePath = ref.path;
       if ($("ref-file-select")) $("ref-file-select").value = ref.path;
       $("pane-ref-title").textContent = ref.path;
-      const rendered = R.renderPaneContent(ref, { side: "reference", roundId, subtitle: `ERP ${verId} 参考答案` });
+      const subtitle = state.selectedSubmissionPath
+        ? `ERP ${verId}（${state.selectedRoundDetail.grade.version_name || ""}）标准参考答案`
+        : `ERP ${verId} 参考答案`;
+      const rendered = R.renderPaneContent(ref, { side: "reference", roundId, subtitle });
       rScroll.classList.toggle("is-code", rendered.isCode);
       rScroll.innerHTML = rendered.html;
       rScroll.scrollTop = 0;
@@ -865,7 +873,10 @@
     const prevActive = state.wasActiveSession;
     const previousState = state.session?.state;
     const prevRoundId = state.session ? state.session.round_id : null;
-    const sess = await apiRequest("/api/session/current");
+    const includeFiles = !fromTimeoutCheck && state.currentView === "exam" && !document.hidden;
+    const sess = await apiRequest(includeFiles ? "/api/session/current" : "/api/session/current?files=0");
+    const previousFiles = state.session?.submission_files;
+    if (!includeFiles && prevActive && prevRoundId === sess.round_id) sess.submission_files = previousFiles;
     state.session = sess;
     state.timerAnchor = {
       remainingSeconds: Math.max(0, Number(sess.remaining_seconds) || 0),
@@ -876,7 +887,11 @@
 
     if (nowActive && previousState === sess.state && prevRoundId === sess.round_id) {
       renderCountdown();
-      renderSubmissionFiles(sess.submission_files);
+      const files = sess.submission_files;
+      if (includeFiles && (files.length !== previousFiles.length ||
+          files.some((file, i) => file.path !== previousFiles[i].path || file.size !== previousFiles[i].size))) {
+        renderSubmissionFiles(files);
+      }
     } else {
       renderExamView();
       renderSetupView();
@@ -950,7 +965,7 @@
     renderScoreView();
     renderReviewTopPanels();
     renderTopbar();
-    await loadComparison(state.selectedSubmissionPath, null);
+    if (state.currentView === "review") await loadComparison(state.selectedSubmissionPath, null);
   }
 
   async function handleSetupEnv() {
@@ -1015,6 +1030,7 @@
         syncedAtMs: Date.now(),
       };
       renderExamClock();
+      renderSubmissionFiles(sess.submission_files);
       renderSetupView();
       renderTopbar();
       showToast(sess.state === "paused" ? "计时已暂停，剩余时间已锁定" : "计时已恢复");
@@ -1105,7 +1121,7 @@
     $("btn-cancel-submit").disabled = true;
     btn.textContent = "正在判分…";
     try {
-      const submitted = await apiRequest("/api/session/submit", { method: "POST", body: { confirmed: true } });
+      const submitted = await apiRequest("/api/session/submit", { method: "POST", body: { confirmed: true, include_files: false } });
       $("submit-modal").close();
       state.session = submitted;
       state.wasActiveSession = false;
@@ -1232,8 +1248,7 @@
 
       const compare = ev.target.closest("[data-compare]");
       if (compare) {
-        switchView("review", true);
-        loadComparison(compare.dataset.compare, null);
+        switchView("review", true, compare.dataset.compare);
       }
       const target = ev.target.closest("[data-target]");
       if (target || compare) {
@@ -1346,7 +1361,12 @@
     $("btn-score-to-review").addEventListener("click", () => switchView("review", true));
 
     $("ref-file-select").addEventListener("change", (ev) => {
-      loadComparison(state.selectedSubmissionPath, ev.target.value);
+      const detail = state.selectedRoundDetail;
+      if (state.selectedReferencePath) {
+        loadReferenceOnly(detail.round_id, detail.erp_version, ev.target.value, ++state.compareSeq);
+      } else {
+        loadComparison(state.selectedSubmissionPath, ev.target.value);
+      }
     });
 
     $("btn-rerun-tests").addEventListener("click", handleRerunProgram);
@@ -1358,6 +1378,12 @@
       if ($("btn-confirm-submit").disabled) ev.preventDefault();
     });
     $("btn-confirm-submit").addEventListener("click", handleConfirmSubmit);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && state.currentView === "exam" && isSessionActive()) {
+        refreshSession().catch((err) => showToast(err.message));
+      }
+    });
 
     window.addEventListener("hashchange", () => {
       const h = parseHash();
@@ -1382,7 +1408,7 @@
     try {
       const [env, sess, historyData] = await Promise.all([
         apiRequest("/api/environment/status"),
-        apiRequest("/api/session/current"),
+        apiRequest("/api/session/current?files=0"),
         apiRequest("/api/rounds"),
       ]);
       state.envStatus = env;
@@ -1402,9 +1428,7 @@
         startSetupPolling();
       }
 
-      if (state.rounds.length > 0) {
-        await selectRound(state.rounds[0].round_id);
-      } else {
+      if (!state.rounds.length) {
         renderScoreView();
         renderReviewTopPanels();
       }

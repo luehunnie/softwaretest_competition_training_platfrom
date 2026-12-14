@@ -82,7 +82,7 @@ class Environment:
     def _ready(self):
         return (
             self.record["prepared"] and not self.running and not self.resetting
-            and self.storage.round(self.record["round_id"]) is None
+            and self.storage.round_state(self.record["round_id"]) is None
             and self.storage.materials_dir.is_dir() and self.storage.submission_dir.is_dir()
             and bool(self.checks) and all(item["ok"] for item in self.checks)
         )
@@ -143,8 +143,7 @@ class Environment:
     def resume(self):
         if not self.runner.native or not self.record["prepared"]:
             return
-        current = self.storage.round(self.record["round_id"])
-        if current and current["state"] == "submitted":
+        if self.storage.round_state(self.record["round_id"]) == "submitted":
             return
         self.running = True
         Thread(target=self._setup, args=(True, True, self.instances, self.record["version_id"]),

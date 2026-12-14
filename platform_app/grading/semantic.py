@@ -126,14 +126,18 @@ def canonical(text: str) -> str:
 
 @lru_cache(maxsize=2048)
 def _term_pattern(term):
-    return re.compile(_boundary(term))
+    term = canonical(term)
+    return re.compile(_boundary(term)) if term else None
 
 
 def concept_hits(text: str, groups) -> list[int]:
-    equivalent = canonical(text)
+    return canonical_hits(canonical(text), groups)
+
+
+def canonical_hits(equivalent: str, groups) -> list[int]:
     return [
         index for index, group in enumerate(groups)
-        if any(_term_pattern(canonical(term)).search(equivalent) for term in group if normalized(term))
+        if any((pattern := _term_pattern(term)) and pattern.search(equivalent) for term in group)
     ]
 
 

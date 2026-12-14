@@ -1,4 +1,6 @@
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs
 
 import pytest
 
@@ -105,7 +107,9 @@ def test_static_inspection_of_real_reference_artifacts():
 
 def test_real_jtl_csv_and_xml_metrics(tmp_path):
     for sample, latency in (("LOW", 42), ("SLOW", 746)):
-        stats = inspect_jtl(TOOLS / "实测证据" / f"FX-WARN-{sample}.jtl")
+        with patch("platform_app.grading.artifacts.parse_qs", wraps=parse_qs) as parse_query:
+            stats = inspect_jtl(TOOLS / "实测证据" / f"FX-WARN-{sample}.jtl")
+            parse_query.assert_called_once()
         assert stats == {
             "sample_count": 50, "p95_ms": latency, "error_rate": 0,
             "scenarios": [["/jsherp-boot/depotitem/findstockwarningcount", f"FX-WARN-{sample}"]],

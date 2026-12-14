@@ -97,7 +97,9 @@ class LocalRunner:
         if missing_tools:
             _run_setup([*_powershell(script), *(["-Offline"] if offline else [])], log)
         if not all(importlib.util.find_spec(name) for name in ("olefile", "xlrd")):
-            sources = ["--no-index", "--find-links", str(script.parent / "offline/wheels")] if offline else []
+            sources = ["--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple"]
+            if offline:
+                sources = ["--no-index", "--find-links", str(script.parent / "offline/wheels")]
             _run_setup([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *sources,
                         "-r", str(self.config.project_dir / "requirements.txt")], log)
 

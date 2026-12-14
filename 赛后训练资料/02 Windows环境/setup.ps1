@@ -145,7 +145,7 @@ if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
     }
 }
 
-$pipSources = @()
+$pipSources = @("--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple")
 if ($Offline) {
     $pipSources = @('--no-index', '--find-links', (Join-Path $localPackages 'wheels'))
 }
@@ -158,7 +158,7 @@ if ($LASTEXITCODE -ne 0) {
 $eclipse = Join-Path $tools 'eclipse\eclipse.exe'
 if (-not (Test-Path -LiteralPath $eclipse -PathType Leaf)) {
     $archive = Get-Asset 'eclipse-java-2026-09-R-win32-x86_64.zip' `
-        'https://download.eclipse.org/technology/epp/downloads/release/2026-09/R/eclipse-java-2026-09-R-win32-x86_64.zip' `
+        'https://mirrors.tuna.tsinghua.edu.cn/eclipse/technology/epp/downloads/release/2026-09/R/eclipse-java-2026-09-R-win32-x86_64.zip' `
         'SHA512' '38c83cc590fb444f86a01924ac323eb312c01aca8a7f58051ae11ce8e1f78e317b69b0e60d815b5eb1c8b4eba6dca0498051225e06136243c17e59b1e0cfea9c'
     Install-Archive $archive 'eclipse'
 }
@@ -166,7 +166,7 @@ if (-not (Test-Path -LiteralPath $eclipse -PathType Leaf)) {
 $jmeter = Join-Path $tools 'apache-jmeter-5.6.3\bin\jmeter.bat'
 if (-not (Test-Path -LiteralPath $jmeter -PathType Leaf)) {
     $archive = Get-Asset 'apache-jmeter-5.6.3.zip' `
-        'https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.zip' `
+        'https://mirrors.tuna.tsinghua.edu.cn/apache/jmeter/binaries/apache-jmeter-5.6.3.zip' `
         'SHA512' '387fadca903ee0aa30e3f2115fdfedb3898b102e6b9fe7cc3942703094bd2e65b235df2b0c6d0d3248e74c9a7950a36e42625fd74425368342c12e40b0163076'
     Install-Archive $archive 'apache-jmeter-5.6.3'
 }
@@ -189,7 +189,7 @@ foreach ($jar in $jars) {
     $name = [IO.Path]::GetFileName($jar.Path)
     $destination = Join-Path $libraries $name
     if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
-        $source = Get-Asset $name "https://repo.maven.apache.org/maven2/$($jar.Path)" 'SHA256' $jar.Sha256
+        $source = Get-Asset $name "https://maven.aliyun.com/repository/central/$($jar.Path)" 'SHA256' $jar.Sha256
         Copy-Item -LiteralPath $source -Destination $destination
     }
 }

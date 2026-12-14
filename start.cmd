@@ -1,27 +1,20 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-set "TRAINING_VENV=%LOCALAPPDATA%\ERP-Test-Training\.venv"
-set "TRAINING_PYTHON=%TRAINING_VENV%\Scripts\python.exe"
-if exist "%TRAINING_PYTHON%" goto launch
+set "TRAINING_PYTHON=%LOCALAPPDATA%\ERP-Test-Training\.venv\Scripts\python.exe"
+if not exist "%TRAINING_PYTHON%" goto setup
+"%TRAINING_PYTHON%" -I -c "import sys, selenium.webdriver, ddt, olefile, xlrd; sys.exit(sys.version_info < (3, 10) or sys.maxsize < 2**32)" >nul 2>&1 || goto setup
+if not exist "windows-erp\" goto launch
+"%TRAINING_PYTHON%" -I -c "import sys, pymysql, redis, cryptography.hazmat.primitives.asymmetric.rsa; from importlib.metadata import version; sys.exit(sys.version_info[:2] != (3, 13) or version('PyMySQL') != '1.1.2' or version('redis') != '5.2.1')" >nul 2>&1 && goto launch
 
-py -3 -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>&1
-if not errorlevel 1 (
-    py -3 -m venv "%TRAINING_VENV%"
-    if errorlevel 1 goto failed
-    goto launch
-)
-python -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>&1
-if errorlevel 1 (
-    echo Python 3.10 or newer is required.
-    goto failed
-)
-python -m venv "%TRAINING_VENV%"
-if errorlevel 1 goto failed
+:setup
+chcp 65001 >nul
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File ".\赛后训练资料\02 Windows环境\setup.ps1" -PlatformOnly
+if not "%ERRORLEVEL%"=="0" goto failed
 
 :launch
 "%TRAINING_PYTHON%" -X utf8 -m platform_app --open-browser %*
-if errorlevel 1 goto failed
+if not "%ERRORLEVEL%"=="0" goto failed
 popd
 exit /b 0
 

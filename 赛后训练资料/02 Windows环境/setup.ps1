@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-param([switch]$Offline)
+param([switch]$Offline, [switch]$PlatformOnly)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -11,16 +11,24 @@ if ($env:OS -ne 'Windows_NT' -or
 
 $runtime = Join-Path $env:LOCALAPPDATA 'ERP-Test-Training'
 $localPackages = Join-Path $PSScriptRoot 'offline'
-$tools = Join-Path $runtime 'tools'
-$libraries = Join-Path $runtime 'junit'
+$windowsErp = Test-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\windows-erp') -PathType Container
 $cache = Join-Path $runtime 'downloads'
-New-Item -ItemType Directory -Force -Path $tools, $libraries, $cache | Out-Null
+New-Item -ItemType Directory -Force -Path $cache | Out-Null
+
+function Test-Python([string]$File) {
+    if (-not $File -or $File -like '*\WindowsApps\*' -or -not (Test-Path -LiteralPath $File -PathType Leaf)) {
+        return $false
+    }
+    $version = if ($windowsErp) { 'sys.version_info[:2] == (3, 13)' } else { 'sys.version_info >= (3, 10)' }
+    & $File -I -c "import sys; sys.exit(sys.maxsize < 2**32 or not ($version))"
+    return $LASTEXITCODE -eq 0
+}
 
 function Get-Python {
     foreach ($hive in 'HKCU', 'HKLM') {
         $registryPath = "${hive}:\Software\Python\PythonCore\3.13\InstallPath"
         $python = Get-ItemPropertyValue -Path $registryPath -Name ExecutablePath -ErrorAction SilentlyContinue
-        if ($python -and (Test-Path -LiteralPath $python -PathType Leaf)) {
+        if (Test-Python $python) {
             return $python
         }
     }
@@ -125,45 +133,69 @@ function Install-Archive([string]$Archive, [string]$Directory) {
     }
 }
 
-Write-Host "ERP 软件测试训练环境 $runtime"
-Install-Tool 'Google.Chrome' 'Chrome.msi'
-Install-Tool 'EclipseAdoptium.Temurin.21.JDK' 'Temurin21.msi'
-Install-Tool 'JetBrains.PyCharm' 'PyCharm.exe'
-Install-Tool 'Postman.Postman' 'Postman.exe'
-
-$python = Get-Python
-if (-not $python) {
-    $installerPath = Get-LocalInstaller 'Python313.exe'
-    if (-not $installerPath) {
-        $installerPath = Get-Asset 'python-3.13.17-amd64.exe' `
+function Install-Python {
+    $name = 'python-3.13.17-amd64.exe'
+    $installerPath = Join-Path $localPackages 'Python313.exe'
+    if ((Test-Path -LiteralPath (Join-Path $localPackages $name)) -or -not (Test-Path -LiteralPath $installerPath)) {
+        $installerPath = Get-Asset $name `
             'https://mirrors.tuna.tsinghua.edu.cn/python/3.13.17/python-3.13.17-amd64.exe' `
             'SHA256' '5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190'
     }
-    Start-Installer $installerPath '/passive InstallAllUsers=0 Include_pip=1'
+    Start-Installer $installerPath '/passive InstallAllUsers=0 Include_launcher=0 InstallLauncherAllUsers=0 PrependPath=0 Include_pip=1 Include_test=0'
     $python = Get-Python
     if (-not $python) {
         throw '找不到已注册的 Python 3.13。请检查 Python 3.13 x64 安装是否完成。'
     }
+    return $python
 }
 
+Write-Host "ERP 软件测试训练环境 $runtime"
 $venv = Join-Path $runtime '.venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-    & $python -m venv $venv
+if (-not (Test-Python $venvPython)) {
+    $python = Get-Python
+    if (-not $python) {
+        $python = Install-Python
+    }
+    & $python -I -m venv $venv
     if ($LASTEXITCODE -ne 0) {
         throw "Python 虚拟环境创建失败，退出码 $LASTEXITCODE。"
     }
 }
 
-$pipSources = @("--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple")
-if ($Offline) {
-    $pipSources = @('--no-index', '--find-links', (Join-Path $localPackages 'wheels'))
+$wheels = Join-Path $localPackages 'wheels'
+if ($Offline -or (Test-Path -LiteralPath $wheels -PathType Container)) {
+    $pipSources = @('--no-index', '--find-links', $wheels)
+} else {
+    $pipSources = @('--index-url', 'https://pypi.tuna.tsinghua.edu.cn/simple')
 }
-Write-Host '配置 Selenium 和 ddt'
-& $venvPython -m pip install --disable-pip-version-check @pipSources -r (Join-Path $PSScriptRoot 'requirements.txt')
+$erpPackages = @()
+$imports = 'import selenium.webdriver, ddt, olefile, xlrd'
+if ($windowsErp) {
+    $erpPackages = @('PyMySQL[rsa]==1.1.2', 'redis==5.2.1')
+    $imports += ', pymysql, redis, cryptography.hazmat.primitives.asymmetric.rsa'
+}
+Write-Host '安装训练和自动判分依赖'
+& $venvPython -I -m pip install --disable-pip-version-check @pipSources `
+    -r (Join-Path $PSScriptRoot 'requirements.txt') -r (Join-Path $PSScriptRoot '..\..\requirements.txt') @erpPackages
 if ($LASTEXITCODE -ne 0) {
     throw "Python 依赖安装失败，退出码 $LASTEXITCODE。"
 }
+& $venvPython -I -c $imports
+if ($LASTEXITCODE -ne 0) {
+    throw "Python 依赖加载失败，退出码 $LASTEXITCODE。"
+}
+if ($PlatformOnly) {
+    return
+}
+
+$tools = Join-Path $runtime 'tools'
+$libraries = Join-Path $runtime 'junit'
+New-Item -ItemType Directory -Force -Path $tools, $libraries | Out-Null
+Install-Tool 'Google.Chrome' 'Chrome.msi'
+Install-Tool 'EclipseAdoptium.Temurin.21.JDK' 'Temurin21.msi'
+Install-Tool 'JetBrains.PyCharm' 'PyCharm.exe'
+Install-Tool 'Postman.Postman' 'Postman.exe'
 
 $eclipse = Join-Path $tools 'eclipse\eclipse.exe'
 if (-not (Test-Path -LiteralPath $eclipse -PathType Leaf)) {
@@ -212,7 +244,7 @@ foreach ($file in 'WPS.exe', 'LoadRunner\setup.exe') {
 }
 
 Write-Host ''
-Write-Host '基础训练工具已就绪。'
+Write-Host '基础训练工具安装步骤已完成。请在平台点击「配置环境」检查考场。'
 Write-Host "PyCharm 解释器 $venvPython"
 Write-Host "Eclipse $eclipse"
 Write-Host "JUnit 依赖 $libraries"

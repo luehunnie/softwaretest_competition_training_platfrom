@@ -2,8 +2,110 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from platform_app.config import Config
+from platform_app.services import runner
+
+
+def test_configure_tools_repairs_shortcuts(monkeypatch):
+    local = runner.LocalRunner(Config())
+    checks = [{"id": "chrome", "ok": True}]
+    commands = []
+    monkeypatch.setattr(runner, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(local, "check_tools", lambda: checks)
+    monkeypatch.setattr(runner, "_run_setup", lambda command, log: commands.append(command))
+    local.configure_tools(True, True, print)
+    assert not commands
+    local.configure_tools(True, False, print)
+    assert commands[0][-3:] == [str(local.config.windows_setup), "-Offline", "-ShortcutsOnly"]
+    checks[0]["ok"] = False
+    local.configure_tools(True, False, print)
+    assert commands[-1][-2:] == [str(local.config.windows_setup), "-Offline"]
+
+
+@pytest.mark.skipif(not shutil.which("pwsh"), reason="需要 pwsh")
+def test_desktop_shortcuts(tmp_path):
+    root = tmp_path / "训练 账号"
+    desktop = root / "重定向 桌面"
+    common = root / "公共桌面"
+    for directory in (desktop, common, root / "Programs", root / "AllUsersPrograms/性能 工具"):
+        directory.mkdir(parents=True)
+
+    def installed(path):
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch()
+        return file
+
+    eclipse = installed("ERP-Test-Training/tools/eclipse/eclipse.exe")
+    jmeter = installed("ERP-Test-Training/tools/apache-jmeter-5.6.3/bin/jmeter.bat")
+    chrome = installed("Google/Chrome/Application/chrome.exe")
+    pycharm = installed("软件/JetBrains/PyCharm 2026/bin/pycharm64.exe")
+    updater = installed("Postman/Update.exe")
+    installed("Postman/app-10.10.9/Postman.exe")
+    controller = installed("性能 测试/wlrun.exe")
+    (common / "浏览器.lnk").write_text(str(chrome))
+    (desktop / "Eclipse.lnk").write_text(str(installed("其他程序.exe")))
+    (root / "Programs/Postman.lnk").write_text(f'{updater}\n--processStart "Postman.exe"')
+    (root / "AllUsersPrograms/性能 工具/Controller.lnk").write_text(f"{controller}\n-参数")
+    (root / "Programs/WPS.lnk").write_text(str(root / "未安装/wps.exe"))
+
+    # 用文本记录快捷方式的目标、参数和工作目录，替代 Windows 的 WScript.Shell。
+    command = r"""
+        function New-Object($ComObject) {
+            $shell = [pscustomobject]@{ SpecialFolders = @{
+                Desktop = "$env:LOCALAPPDATA/重定向 桌面"
+                AllUsersDesktop = "$env:LOCALAPPDATA/公共桌面"
+                Programs = "$env:LOCALAPPDATA/Programs"
+                AllUsersPrograms = "$env:LOCALAPPDATA/AllUsersPrograms"
+            }}
+            $shell | Add-Member ScriptMethod CreateShortcut {
+                param($path)
+                if (Test-Path -LiteralPath $path) {
+                    $target, $arguments = Get-Content -LiteralPath $path
+                    return [pscustomobject]@{ TargetPath = $target; Arguments = $arguments }
+                }
+                $link = [pscustomobject]@{ Path = $path; TargetPath = ''; WorkingDirectory = '' }
+                $link | Add-Member ScriptMethod Save {
+                    Set-Content -LiteralPath $this.Path -Value $this.TargetPath, $this.WorkingDirectory
+                }
+                return $link
+            }
+            return $shell
+        }
+        & $env:SETUP -ShortcutsOnly -Offline
+    """
+
+    def repair():
+        subprocess.run(
+            ["pwsh", "-NoProfile", "-Command", command], check=True,
+            env={**os.environ, "OS": "Windows_NT", "PROCESSOR_ARCHITECTURE": "AMD64",
+                 "LOCALAPPDATA": str(root), "ProgramFiles": str(root / "软件"),
+                 "ProgramFiles(x86)": str(root / "软件 x86"), "SETUP": str(Config().windows_setup)},
+        )
+
+    repair()
+    assert (desktop / "Eclipse (2).lnk").read_text().splitlines() == [str(eclipse), str(eclipse.parent)]
+    assert (desktop / "Eclipse.lnk").read_text() == str(root / "其他程序.exe")
+    assert (desktop / "Postman.lnk").read_text() == f'{updater}\n--processStart "Postman.exe"'
+    assert (desktop / "LoadRunner Controller.lnk").read_text() == f"{controller}\n-参数"
+    assert (desktop / "PyCharm.lnk").read_text().splitlines()[0] == str(pycharm)
+    (desktop / "JMeter.lnk").unlink()
+    assert not (desktop / "WPS Office.lnk").exists()
+    installed("软件 x86/Micro Focus/LoadRunner/bin/VuGen.exe")
+    installed("软件 x86/Micro Focus/LoadRunner/bin/AnalysisUI.exe")
+    installed("软件 x86/Microsoft/Edge/Application/msedge.exe")
+    installed("Fiddler2/Fiddler.exe")
+    installed("Kingsoft/WPS Office/12.1/office6/wps.exe")
+    repair()
+    assert (desktop / "JMeter.lnk").read_text().splitlines() == [str(jmeter), str(jmeter.parent)]
+    assert {p.stem for p in desktop.iterdir()} == {
+        "Eclipse", "Eclipse (2)", "JMeter", "PyCharm", "Postman", "Fiddler", "WPS Office", "Microsoft Edge",
+        "LoadRunner Controller", "LoadRunner VuGen", "LoadRunner Analysis",
+    }
 
 
 @pytest.mark.skipif(not shutil.which("pwsh") or not shutil.which("true"), reason="需要 pwsh 和 true")

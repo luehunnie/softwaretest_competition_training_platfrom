@@ -102,8 +102,12 @@ class LocalRunner:
         missing_tools = [
             item for item in self.check_tools() if not item["ok"] and item["id"] not in ("docker", "windows_erp", "grading")
         ]
-        if missing_tools:
-            _run_setup([*_powershell(script), *(["-Offline"] if offline else [])], log)
+        command = _powershell(script)
+        if offline:
+            command.append("-Offline")
+        if not missing_tools:
+            command.append("-ShortcutsOnly")
+        _run_setup(command, log)
         if not all(importlib.util.find_spec(name) for name in ("olefile", "xlrd")):
             sources = ["--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple"]
             if offline:

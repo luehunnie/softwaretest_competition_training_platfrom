@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-param([switch]$Offline, [switch]$PlatformOnly)
+param([switch]$Offline, [switch]$PlatformOnly, [switch]$ShortcutsOnly)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -10,6 +10,101 @@ if ($env:OS -ne 'Windows_NT' -or
 }
 
 $runtime = Join-Path $env:LOCALAPPDATA 'ERP-Test-Training'
+
+function Find-ToolTarget([string[]]$Paths) {
+    foreach ($path in $Paths) {
+        foreach ($root in $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+            $file = Get-Item -Path "$root\$path" -ErrorAction SilentlyContinue |
+                Where-Object { -not $_.PSIsContainer } | Select-Object -First 1
+            if ($file) {
+                return $file.FullName
+            }
+        }
+        $command = Get-Command (Split-Path -Leaf $path) -CommandType Application -ErrorAction SilentlyContinue
+        if ($command) {
+            return $command.Source
+        }
+    }
+}
+
+function Get-ToolLinks($Shell, $Folders, [switch]$Recurse) {
+    $links = @{}
+    foreach ($folder in $Folders) {
+        $directory = $Shell.SpecialFolders.Item($folder)
+        if (-not $directory -or -not (Test-Path -LiteralPath $directory -PathType Container)) {
+            continue
+        }
+        foreach ($file in Get-ChildItem -LiteralPath $directory -File -Filter '*.lnk' -Recurse:$Recurse) {
+            $shortcut = $Shell.CreateShortcut($file.FullName)
+            if (-not [IO.File]::Exists($shortcut.TargetPath)) {
+                continue
+            }
+            $exe = [IO.Path]::GetFileName($shortcut.TargetPath)
+            if ($exe -eq 'Update.exe' -and $shortcut.Arguments -match '--processStart\s+"?(Postman|Fiddler Everywhere)\.exe') {
+                $exe = "$($Matches[1]).exe"
+            }
+            if ($exe -in 'chrome.exe', 'msedge.exe' -and $shortcut.Arguments -match '--app|https?://') {
+                continue
+            }
+            $links[$exe] = $file.FullName
+        }
+    }
+    return $links
+}
+
+function Add-DesktopShortcuts {
+    $programs = [ordered]@{
+        'Eclipse' = 'ERP-Test-Training\tools\eclipse\eclipse.exe'
+        'JMeter' = 'ERP-Test-Training\tools\apache-jmeter-*\bin\jmeter.bat'
+        'Google Chrome' = 'Google\Chrome\Application\chrome.exe'
+        'PyCharm' = 'JetBrains\PyCharm*\bin\pycharm64.exe', 'PyCharm*\bin\pycharm64.exe'
+        'Postman' = 'Postman\Postman.exe', 'Postman\app-*\Postman.exe'
+        'LoadRunner VuGen' = '*\LoadRunner*\bin\VuGen.exe'
+        'LoadRunner Controller' = '*\LoadRunner*\bin\wlrun.exe'
+        'LoadRunner Analysis' = '*\LoadRunner*\bin\AnalysisUI.exe'
+        'Fiddler' = 'Fiddler*\Fiddler.exe', 'Fiddler Everywhere\Fiddler Everywhere.exe'
+        'WPS Office' = 'Kingsoft\WPS Office\*\office6\wps.exe', 'Kingsoft\WPS Office\*\office6\wpscenter.exe'
+        'Microsoft Edge' = 'Microsoft\Edge\Application\msedge.exe'
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    $desktop = $shell.SpecialFolders.Item('Desktop')
+    $common = $shell.SpecialFolders.Item('AllUsersDesktop')
+    $visible = Get-ToolLinks $shell @('Desktop', 'AllUsersDesktop')
+    $menu = Get-ToolLinks $shell @('AllUsersPrograms', 'Programs') -Recurse
+    foreach ($name in $programs.Keys) {
+        $files = $programs[$name] | ForEach-Object { Split-Path -Leaf $_ }
+        if ($files | Where-Object { $visible[$_] }) {
+            continue
+        }
+        $source = $files | ForEach-Object { $menu[$_] } | Where-Object { $_ } | Select-Object -First 1
+        if (-not $source) {
+            $target = Find-ToolTarget $programs[$name]
+            if (-not $target) {
+                continue
+            }
+        }
+        $filename = "$name.lnk"
+        for ($i = 2; (Test-Path -LiteralPath "$desktop\$filename", "$common\$filename") -contains $true; $i++) {
+            $filename = "$name ($i).lnk"
+        }
+        $destination = Join-Path $desktop $filename
+        if ($source) {
+            Copy-Item -LiteralPath $source -Destination $destination
+        } else {
+            $shortcut = $shell.CreateShortcut($destination)
+            $shortcut.TargetPath = $target
+            $shortcut.WorkingDirectory = Split-Path -Parent $target
+            $shortcut.Save()
+        }
+        Write-Host "创建桌面快捷方式 $destination"
+    }
+}
+
+if ($ShortcutsOnly -and -not $PlatformOnly) {
+    Add-DesktopShortcuts
+    return
+}
+
 $localPackages = Join-Path $PSScriptRoot 'offline'
 $windowsErp = Test-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\windows-erp') -PathType Container
 $cache = Join-Path $runtime 'downloads'
@@ -272,6 +367,7 @@ foreach ($file in 'WPS.exe', 'LoadRunner\setup.exe') {
     }
 }
 
+Add-DesktopShortcuts
 Write-Host ''
 Write-Host '基础训练工具安装步骤已完成。请在平台点击「配置环境」检查考场。'
 Write-Host "PyCharm 解释器 $venvPython"
